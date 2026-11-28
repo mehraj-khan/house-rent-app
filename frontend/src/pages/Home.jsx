@@ -43,13 +43,20 @@ const formatPKR = (amount) => {
   return num.toLocaleString();
 };
 
+const getDefaultMaxPrice = (p) => {
+  if (p === 'sale') return 50000000;
+  if (p === 'hotel') return 50000;
+  return 150000;
+};
+
 const Home = ({ defaultPurpose = 'rent' }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const urlPurpose = searchParams.get('purpose');
-  const resolvedInitial =
-    urlPurpose === 'sale' || urlPurpose === 'rent' ? urlPurpose : defaultPurpose;
+  const resolvedInitial = ['sale', 'hotel', 'rent'].includes(urlPurpose)
+    ? urlPurpose
+    : defaultPurpose;
 
   const [purpose, setPurpose] = useState(resolvedInitial);
   const [houses, setHouses] = useState([]);
@@ -72,7 +79,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
   const [propertyType, setPropertyType] = useState('all');
   const [onlyShared, setOnlyShared] = useState(false);
   const [sharedGender, setSharedGender] = useState('all');
-  const [maxPrice, setMaxPrice] = useState(resolvedInitial === 'sale' ? 50000000 : 150000);
+  const [maxPrice, setMaxPrice] = useState(getDefaultMaxPrice(resolvedInitial));
   const [bedrooms, setBedrooms] = useState('all');
   const [suitableFor, setSuitableFor] = useState('all');
   const [showFilterPanel, setShowFilterPanel] = useState(false);
@@ -90,7 +97,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiBanner, setAiBanner] = useState('');
 
-  // ⏱️ Search Debounce (ٹائپنگ روکنے کے 350ms بعد API کال)
+  // Search Debounce (350ms)
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(citySearch);
@@ -99,14 +106,15 @@ const Home = ({ defaultPurpose = 'rent' }) => {
   }, [citySearch]);
 
   useEffect(() => {
-    const nextPurpose =
-      urlPurpose === 'sale' || urlPurpose === 'rent' ? urlPurpose : defaultPurpose;
+    const nextPurpose = ['sale', 'hotel', 'rent'].includes(urlPurpose)
+      ? urlPurpose
+      : defaultPurpose;
     if (nextPurpose !== purpose) {
       setPurpose(nextPurpose);
       setSelectedCategory('all');
       setPropertyType('all');
       setOnlyShared(false);
-      setMaxPrice(nextPurpose === 'sale' ? 50000000 : 150000);
+      setMaxPrice(getDefaultMaxPrice(nextPurpose));
     }
   }, [defaultPurpose, urlPurpose]);
 
@@ -115,8 +123,10 @@ const Home = ({ defaultPurpose = 'rent' }) => {
     setSelectedCategory('all');
     setPropertyType('all');
     setOnlyShared(false);
-    setMaxPrice(newPurpose === 'sale' ? 50000000 : 150000);
-    navigate(newPurpose === 'sale' ? '/buy' : '/');
+    setMaxPrice(getDefaultMaxPrice(newPurpose));
+    if (newPurpose === 'sale') navigate('/buy');
+    else if (newPurpose === 'hotel') navigate('/hotels');
+    else navigate('/');
   };
 
   // Active Sponsored Ads لانا
@@ -171,7 +181,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
         if (onlyShared) url += `&isShared=true`;
         if (sharedGender !== 'all') url += `&sharedGender=${sharedGender}`;
         if (suitableFor !== 'all') url += `&suitableFor=${suitableFor}`;
-      } else {
+      } else if (purpose === 'sale') {
         if (propertyType !== 'all') url += `&propertyType=${propertyType}`;
       }
 
@@ -215,7 +225,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
     utilityFilters,
   ]);
 
-  const handleAiSearch = async () => {
+const handleAiSearch = async () => {
     if (!citySearch.trim()) {
       alert(
         lang === 'en'
@@ -230,19 +240,24 @@ const Home = ({ defaultPurpose = 'rent' }) => {
       const res = await axios.post(`${API_URL}/api/ai/smart-search`, { query: citySearch });
       const { filters, summary } = res.data;
 
-      if (filters.purpose === 'sale' || filters.purpose === 'rent') {
-        setPurpose(filters.purpose);
-      }
-      if (filters.propertyType) {
-        setPropertyType(filters.propertyType);
-      }
+      const resolvedAiPurpose =
+        filters.purpose === 'hotel' || filters.propertyType === 'hotel'
+          ? 'hotel'
+          : filters.purpose === 'sale' || filters.purpose === 'rent'
+          ? filters.purpose
+          : purpose;
+
+      setPurpose(resolvedAiPurpose);
+      setPropertyType(
+        filters.propertyType && filters.propertyType !== 'hotel'
+          ? filters.propertyType
+          : 'all'
+      );
+
       const nextSearch = filters.search || '';
       setCitySearch(nextSearch);
       setDebouncedSearch(nextSearch);
-      setMaxPrice(
-        Number(filters.maxPrice) ||
-          (filters.purpose === 'sale' || purpose === 'sale' ? 50000000 : 150000)
-      );
+      setMaxPrice(Number(filters.maxPrice) || getDefaultMaxPrice(resolvedAiPurpose));
       setBedrooms(filters.bedrooms || 'all');
       setSelectedCategory(filters.rentType || 'all');
       setSuitableFor(filters.suitableFor || 'all');
@@ -262,7 +277,6 @@ const Home = ({ defaultPurpose = 'rent' }) => {
       setAiLoading(false);
     }
   };
-
   const handleNearMe = async () => {
     setLocating(true);
     try {
@@ -302,7 +316,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
     recognition.onresult = (event) => {
       let spokenText = event.results[0][0].transcript.trim();
       let cleaned = spokenText
-        .replace(/(میں|کا|کے|کو|چاہیے|فلیٹ|مکان|گھر|کمرہ|پلاٹ|خریدنا|in|for|rent|buy|sale|house|flat|room|plot)/gi, '')
+        .replace(/(میں|کا|کے|کو|چاہیے|فلیٹ|مکان|گھر|کمرہ|ہوٹل|پلاٹ|خریدنا|in|for|rent|buy|sale|hotel|house|flat|room|plot)/gi, '')
         .trim();
 
       let finalKeyword =
@@ -330,7 +344,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
     setPropertyType('all');
     setOnlyShared(false);
     setSharedGender('all');
-    setMaxPrice(purpose === 'sale' ? 50000000 : 150000);
+    setMaxPrice(getDefaultMaxPrice(purpose));
     setBedrooms('all');
     setSuitableFor('all');
     setAiBanner('');
@@ -406,36 +420,46 @@ const Home = ({ defaultPurpose = 'rent' }) => {
 
       <div className="hero" style={{ padding: 'clamp(26px, 5vw, 48px) 14px' }}>
         <h1 className="hero-heading" style={{ fontSize: 'clamp(22px, 4.5vw, 38px)', lineHeight: '1.25', margin: '0 0 10px' }}>
-          {purpose === 'rent'
+          {purpose === 'hotel'
             ? lang === 'en'
-              ? 'Find Stays Across Pakistan'
-              : 'پاکستان بھر میں من پسند رہائش حاصل کریں'
+              ? 'Book Hotels & Daily Rooms Across Pakistan'
+              : 'پاکستان بھر میں ہوٹلز اور روزانہ کے کمرے بُک کریں'
+            : purpose === 'sale'
+            ? lang === 'en'
+              ? 'Buy Homes, Flats & Plots Across Pakistan'
+              : 'پاکستان بھر میں من پسند گھر، فلیٹ اور پلاٹ خریدیں'
             : lang === 'en'
-            ? 'Buy Homes, Flats & Plots Across Pakistan'
-            : 'پاکستان بھر میں من پسند گھر، فلیٹ اور پلاٹ خریدیں'}
+            ? 'Find Monthly Homes & Rooms Across Pakistan'
+            : 'پاکستان بھر میں ماہانہ کرایہ کے گھر حاصل کریں'}
         </h1>
 
         <p className="hero-subtitle" style={{ fontSize: 'clamp(13px, 2.5vw, 16px)', maxWidth: '640px', margin: '0 auto 18px', padding: '0 8px' }}>
-          {purpose === 'rent'
+          {purpose === 'hotel'
             ? lang === 'en'
-              ? 'Try AI Search: e.g. "Lahore 25k solar boys room" or speak any area!'
-              : 'AI سرچ آزمائیں: جیسے "Lahore mein 25k tak solar wala boys room"'
+              ? 'Book directly with Hotel Managers — 0% online fee, pay when you arrive!'
+              : 'ہوٹل سے براہِ راست کمرہ بُک کریں — ابھی 0 روپے، پیسے پہنچ کر دیں!'
+            : purpose === 'sale'
+            ? lang === 'en'
+              ? 'Verified owners, direct deals & 0% dealer commission!'
+              : 'مالکان سے براہِ راست تصدیق شدہ پراپرٹی، بغیر اضافی کمیشن کے خریدیں!'
             : lang === 'en'
-            ? 'Verified owners, direct deals, digital Bayana & transparent pricing!'
-            : 'مالکان سے براہِ راست تصدیق شدہ پراپرٹی، بغیر اضافی کمیشن کے خریدیں!'}
+            ? 'Try AI Search: e.g. "Lahore 25k solar boys room" or speak any area!'
+            : 'AI سرچ آزمائیں: جیسے "Lahore mein 25k tak solar wala boys room"'}
         </p>
 
-        {/* Rent / Buy Switcher Tabs */}
+        {/* 3 Separate Switcher Tabs: Rent | Hotels | Buy */}
         <div
           style={{
             display: 'inline-flex',
-            background: 'rgba(15, 23, 42, 0.45)',
+            background: 'rgba(15, 23, 42, 0.48)',
             padding: '4px',
             borderRadius: '14px',
             gap: '4px',
             marginBottom: '14px',
             border: '1px solid rgba(255, 255, 255, 0.22)',
             backdropFilter: 'blur(6px)',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
           }}
         >
           <button
@@ -445,7 +469,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '8px 18px',
+              padding: '8px 16px',
               borderRadius: '10px',
               border: 'none',
               cursor: 'pointer',
@@ -456,7 +480,28 @@ const Home = ({ defaultPurpose = 'rent' }) => {
             }}
           >
             <Building2 size={15} />
-            {lang === 'en' ? 'For Rent' : 'کرایہ کے لیے'}
+            {lang === 'en' ? 'Monthly Rent' : 'ماہانہ کرایہ'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handlePurposeSwitch('hotel')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 16px',
+              borderRadius: '10px',
+              border: 'none',
+              cursor: 'pointer',
+              fontWeight: '700',
+              fontSize: '13px',
+              background: purpose === 'hotel' ? '#ffffff' : 'transparent',
+              color: purpose === 'hotel' ? '#7c3aed' : '#ffffff',
+            }}
+          >
+            <Hotel size={15} />
+            {lang === 'en' ? 'Hotels / Daily' : 'ہوٹلز / روزانہ'}
           </button>
 
           <button
@@ -466,7 +511,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '8px 18px',
+              padding: '8px 16px',
               borderRadius: '10px',
               border: 'none',
               cursor: 'pointer',
@@ -503,13 +548,17 @@ const Home = ({ defaultPurpose = 'rent' }) => {
             <input
               type="text"
               placeholder={
-                purpose === 'rent'
+                purpose === 'hotel'
                   ? lang === 'en'
-                    ? 'Try: "Lahore 25k solar room" or city...'
-                    : 'لکھیں: "Lahore 25k solar room" یا شہر...'
+                    ? 'Search Murree, Swat, Hunza, Lahore, Islamabad...'
+                    : 'مری، سوات، ہنزہ، لاہور یا اسلام آباد تلاش کریں...'
+                  : purpose === 'sale'
+                  ? lang === 'en'
+                    ? 'Try: "DHA 5 marla plot" or "Bahria 2 crore"...'
+                    : 'شہر یا علاقہ لکھیں، جیسے DHA, Bahria Town...'
                   : lang === 'en'
-                  ? 'Try: "DHA 5 marla plot" or "Bahria 2 crore"...'
-                  : 'شہر یا علاقہ لکھیں، جیسے DHA, Bahria Town...'
+                  ? 'Try: "Lahore 25k solar room" or city...'
+                  : 'لکھیں: "Lahore 25k solar room" یا شہر...'
               }
               value={citySearch}
               onChange={(e) => setCitySearch(e.target.value)}
@@ -604,9 +653,45 @@ const Home = ({ defaultPurpose = 'rent' }) => {
         )}
       </div>
 
-      {/* Category Pills */}
+      {/* Category Pills (تینوں کے لیے بالکل الگ الگ) */}
       <div className="category-scroll-container" style={{ padding: '12px 12px 4px', boxSizing: 'border-box' }}>
-        {purpose === 'rent' ? (
+        {purpose === 'hotel' ? (
+          <div className="category-scroll-list" style={{ display: 'flex', gap: '8px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '6px' }}>
+            <button
+              className="category-pill"
+              onClick={resetFilters}
+              style={{
+                flexShrink: 0, whiteSpace: 'nowrap',
+                border: !utilityFilters.separateMeter && !utilityFilters.wifi && !utilityFilters.solarOrUps ? '2px solid #7c3aed' : '1px solid #e2e8f0',
+                background: !utilityFilters.separateMeter && !utilityFilters.wifi && !utilityFilters.solarOrUps ? '#f5f3ff' : '#ffffff',
+                color: !utilityFilters.separateMeter && !utilityFilters.wifi && !utilityFilters.solarOrUps ? '#6d28d9' : '#475569',
+              }}
+            >
+              🏨 All Hotels &amp; Rooms
+            </button>
+
+            {[
+              { key: 'separateMeter', label: '❄️ AC / Heating' },
+              { key: 'wifi', label: '📶 Free WiFi' },
+              { key: 'solarOrUps', label: '☀️ Backup Power' },
+              { key: 'suiGas', label: '🔥 Hot Water / Gas' },
+            ].map((u) => (
+              <button
+                key={u.key}
+                className="category-pill"
+                onClick={() => setUtilityFilters((prev) => ({ ...prev, [u.key]: !prev[u.key] }))}
+                style={{
+                  flexShrink: 0, whiteSpace: 'nowrap',
+                  border: utilityFilters[u.key] ? '2px solid #7c3aed' : '1px solid #e2e8f0',
+                  background: utilityFilters[u.key] ? '#f5f3ff' : '#ffffff',
+                  color: utilityFilters[u.key] ? '#6d28d9' : '#475569',
+                }}
+              >
+                {utilityFilters[u.key] ? '✅ ' : ''}{u.label}
+              </button>
+            ))}
+          </div>
+        ) : purpose === 'rent' ? (
           <div className="category-scroll-list" style={{ display: 'flex', gap: '8px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '6px' }}>
             <button
               className="category-pill"
@@ -618,7 +703,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
                 color: selectedCategory === 'all' && !onlyShared ? '#ffffff' : '#475569',
               }}
             >
-              🌟 All Homes
+              🌟 All Rental Homes
             </button>
 
             <button
@@ -632,19 +717,6 @@ const Home = ({ defaultPurpose = 'rent' }) => {
               }}
             >
               <GraduationCap size={16} /> 🎓 Shared / Roommates
-            </button>
-
-            <button
-              className="category-pill"
-              onClick={() => setSelectedCategory('daily')}
-              style={{
-                flexShrink: 0, whiteSpace: 'nowrap',
-                border: selectedCategory === 'daily' ? '2px solid #2563eb' : '1px solid #e2e8f0',
-                background: selectedCategory === 'daily' ? '#eff6ff' : '#ffffff',
-                color: selectedCategory === 'daily' ? '#2563eb' : '#475569',
-              }}
-            >
-              <Hotel size={16} /> 🏨 Daily Stays
             </button>
 
             <button
@@ -705,16 +777,16 @@ const Home = ({ defaultPurpose = 'rent' }) => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                  Max Budget:{' '}
-                  <b style={{ color: purpose === 'sale' ? '#047857' : '#2563eb' }}>
+                  {purpose === 'hotel' ? 'Max Per Night:' : 'Max Budget:'}{' '}
+                  <b style={{ color: purpose === 'sale' ? '#047857' : purpose === 'hotel' ? '#7c3aed' : '#2563eb' }}>
                     PKR {formatPKR(maxPrice)}
                   </b>
                 </label>
                 <input
                   type="range"
-                  min={purpose === 'sale' ? 1000000 : 2000}
-                  max={purpose === 'sale' ? 150000000 : 300000}
-                  step={purpose === 'sale' ? 500000 : 2000}
+                  min={purpose === 'sale' ? 1000000 : purpose === 'hotel' ? 1000 : 5000}
+                  max={purpose === 'sale' ? 150000000 : purpose === 'hotel' ? 50000 : 300000}
+                  step={purpose === 'sale' ? 500000 : purpose === 'hotel' ? 500 : 2000}
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(Number(e.target.value))}
                   style={{ width: '100%', cursor: 'pointer' }}
@@ -722,13 +794,15 @@ const Home = ({ defaultPurpose = 'rent' }) => {
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#1e293b', display: 'block', marginBottom: '6px' }}>Bedrooms:</label>
+                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#1e293b', display: 'block', marginBottom: '6px' }}>
+                  {purpose === 'hotel' ? 'Rooms / Beds:' : 'Bedrooms:'}
+                </label>
                 <select value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}>
-                  <option value="all">Any Bedrooms</option>
-                  <option value="1">1+ Bedroom</option>
-                  <option value="2">2+ Bedrooms</option>
-                  <option value="3">3+ Bedrooms</option>
-                  <option value="4">4+ Bedrooms</option>
+                  <option value="all">Any</option>
+                  <option value="1">1+</option>
+                  <option value="2">2+</option>
+                  <option value="3">3+</option>
+                  <option value="4">4+</option>
                 </select>
               </div>
 
@@ -764,15 +838,15 @@ const Home = ({ defaultPurpose = 'rent' }) => {
 
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
               {[
-                { key: 'separateMeter', label: '⚡ Separate Meter' },
+                { key: 'separateMeter', label: purpose === 'hotel' ? '❄️ AC / Heating' : '⚡ Separate Meter' },
                 { key: 'solarOrUps', label: '☀️ Solar / UPS' },
-                { key: 'suiGas', label: '🔥 Sui Gas' },
+                { key: 'suiGas', label: '🔥 Gas / Hot Water' },
                 { key: 'wifi', label: '📶 WiFi' },
               ].map((u) => (
                 <button
                   key={u.key}
                   type="button"
-                  onClick={() => setUtilityFilters(prev => ({ ...prev, [u.key]: !prev[u.key] }))}
+                  onClick={() => setUtilityFilters((prev) => ({ ...prev, [u.key]: !prev[u.key] }))}
                   style={{
                     padding: '6px 12px', borderRadius: '999px', cursor: 'pointer', fontSize: '12px', fontWeight: '600',
                     border: utilityFilters[u.key] ? '2px solid #2563eb' : '1px solid #cbd5e1',
@@ -794,59 +868,61 @@ const Home = ({ defaultPurpose = 'rent' }) => {
         )}
       </div>
 
-      {/* Reverse Demand Banner */}
-      <div style={{ maxWidth: '1200px', margin: '20px auto 0', padding: '0 20px' }}>
-        <div style={{
-          background: purpose === 'sale'
-            ? 'linear-gradient(135deg, #064e3b, #065f46)'
-            : 'linear-gradient(135deg, #1e1b4b, #312e81)',
-          color: 'white', padding: '16px 24px', borderRadius: '14px',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          flexWrap: 'wrap', gap: '14px', boxShadow: '0 6px 20px rgba(30, 27, 75, 0.25)',
-          border: '1px solid rgba(255, 255, 255, 0.1)'
-        }}>
-          <div>
-            <span style={{ fontSize: '11px', background: '#eab308', color: '#000', padding: '2px 8px', borderRadius: '10px', fontWeight: 'bold' }}>
-              {purpose === 'sale' ? '🌟 REVERSE BUYING' : '🌟 REVERSE RENTAL'}
-            </span>
-            <h3 style={{ margin: '6px 0 2px', fontSize: '18px' }}>
-              {purpose === 'sale'
-                ? (lang === 'en' ? "Looking to buy a home or plot? Post your demand!" : 'خریداری کے لیے من پسند پراپرٹی نہیں مل رہی؟ اپنی ڈیمانڈ پوسٹ کریں!')
-                : (lang === 'en' ? "Can't find your ideal home? Post what you need!" : 'من پسند گھر نہیں مل رہا؟ اپنی ڈیمانڈ پوسٹ کریں!')}
-            </h3>
-            <p style={{ margin: 0, fontSize: '13px', opacity: 0.85 }}>
-              {lang === 'en'
-                ? 'Post your area and budget. Verified owners will send offers directly to you!'
-                : 'اپنا بجٹ اور علاقہ لکھیں، مالکان ڈیلرز کے بغیر خود آپ سے رابطہ کر کے گھر پیش کریں گے۔'}
-            </p>
-          </div>
+      {/* Reverse Demand Banner (Rent اور Buy پر دکھے، Hotels پر نہیں) */}
+      {purpose !== 'hotel' && (
+        <div style={{ maxWidth: '1200px', margin: '20px auto 0', padding: '0 20px' }}>
+          <div style={{
+            background: purpose === 'sale'
+              ? 'linear-gradient(135deg, #064e3b, #065f46)'
+              : 'linear-gradient(135deg, #1e1b4b, #312e81)',
+            color: 'white', padding: '16px 24px', borderRadius: '14px',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            flexWrap: 'wrap', gap: '14px', boxShadow: '0 6px 20px rgba(30, 27, 75, 0.25)',
+            border: '1px solid rgba(255, 255, 255, 0.1)'
+          }}>
+            <div>
+              <span style={{ fontSize: '11px', background: '#eab308', color: '#000', padding: '2px 8px', borderRadius: '10px', fontWeight: 'bold' }}>
+                {purpose === 'sale' ? '🌟 REVERSE BUYING' : '🌟 REVERSE RENTAL'}
+              </span>
+              <h3 style={{ margin: '6px 0 2px', fontSize: '18px' }}>
+                {purpose === 'sale'
+                  ? (lang === 'en' ? "Looking to buy a home or plot? Post your demand!" : 'خریداری کے لیے من پسند پراپرٹی نہیں مل رہی؟ اپنی ڈیمانڈ پوسٹ کریں!')
+                  : (lang === 'en' ? "Can't find your ideal home? Post what you need!" : 'من پسند گھر نہیں مل رہا؟ اپنی ڈیمانڈ پوسٹ کریں!')}
+              </h3>
+              <p style={{ margin: 0, fontSize: '13px', opacity: 0.85 }}>
+                {lang === 'en'
+                  ? 'Post your area and budget. Verified owners will send offers directly to you!'
+                  : 'اپنا بجٹ اور علاقہ لکھیں، مالکان ڈیلرز کے بغیر خود آپ سے رابطہ کر کے گھر پیش کریں گے۔'}
+              </p>
+            </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => navigate('/post-request')}
-              style={{
-                background: '#eab308', color: '#0f172a', border: 'none',
-                padding: '10px 18px', borderRadius: '8px', fontWeight: 'bold',
-                fontSize: '14px', cursor: 'pointer', whiteSpace: 'nowrap',
-                boxShadow: '0 2px 8px rgba(234, 179, 8, 0.3)'
-              }}
-            >
-              ✍️ {lang === 'en' ? 'Post Demand' : 'مجھے گھر چاہیے'}
-            </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => navigate('/post-request')}
+                style={{
+                  background: '#eab308', color: '#0f172a', border: 'none',
+                  padding: '10px 18px', borderRadius: '8px', fontWeight: 'bold',
+                  fontSize: '14px', cursor: 'pointer', whiteSpace: 'nowrap',
+                  boxShadow: '0 2px 8px rgba(234, 179, 8, 0.3)'
+                }}
+              >
+                ✍️ {lang === 'en' ? 'Post Demand' : 'مجھے گھر چاہیے'}
+              </button>
 
-            <button
-              onClick={() => navigate('/wanted')}
-              style={{
-                background: 'rgba(255, 255, 255, 0.15)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)',
-                padding: '10px 18px', borderRadius: '8px', fontWeight: 'bold',
-                fontSize: '14px', cursor: 'pointer', whiteSpace: 'nowrap'
-              }}
-            >
-              👀 {lang === 'en' ? 'View All Demands' : 'تمام ڈیمانڈز دیکھیں'}
-            </button>
+              <button
+                onClick={() => navigate('/wanted')}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.15)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)',
+                  padding: '10px 18px', borderRadius: '8px', fontWeight: 'bold',
+                  fontSize: '14px', cursor: 'pointer', whiteSpace: 'nowrap'
+                }}
+              >
+                👀 {lang === 'en' ? 'View All Demands' : 'تمام ڈیمانڈز دیکھیں'}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* TOP SPONSORED BANNER AD */}
       {topAds.length > 0 && (
@@ -899,7 +975,13 @@ const Home = ({ defaultPurpose = 'rent' }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '15px' }}>
           <h2 style={{ fontSize: 'clamp(17px, 3.5vw, 21px)', margin: 0 }}>
             {viewMode === 'grid'
-              ? `${purpose === 'sale' ? 'Properties For Sale' : 'Rental Listings'} (${loadingHouses ? '...' : totalHouses})`
+              ? `${
+                  purpose === 'hotel'
+                    ? 'Hotels & Daily Stays'
+                    : purpose === 'sale'
+                    ? 'Properties For Sale'
+                    : 'Monthly Rental Homes'
+                } (${loadingHouses ? '...' : totalHouses})`
               : 'Interactive Map of Pakistan 🇵🇰'}
           </h2>
 
@@ -927,7 +1009,6 @@ const Home = ({ defaultPurpose = 'rent' }) => {
 
         {viewMode === 'grid' ? (
           loadingHouses ? (
-            /* ⏳ Loading Skeleton Cards */
             <div className="houses-grid">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div key={n} className="house-card" style={{ padding: '12px' }}>
@@ -940,7 +1021,11 @@ const Home = ({ defaultPurpose = 'rent' }) => {
             </div>
           ) : houses.length === 0 ? (
             <div className="house-card" style={{ padding: '35px 20px', textAlign: 'center' }}>
-              <p style={{ color: '#64748b' }}>No properties found. Try resetting filters.</p>
+              <p style={{ color: '#64748b' }}>
+                {purpose === 'hotel'
+                  ? 'No hotels or daily rooms found. Try resetting filters.'
+                  : 'No properties found. Try resetting filters.'}
+              </p>
               <button className="btn-secondary" onClick={resetFilters} style={{ marginTop: '10px' }}>Reset All Filters</button>
             </div>
           ) : (
@@ -966,8 +1051,8 @@ const Home = ({ defaultPurpose = 'rent' }) => {
                     {loadingMore
                       ? 'Loading more...'
                       : lang === 'en'
-                      ? `Load More Properties (${totalHouses - houses.length} left)`
-                      : `مزید پراپرٹیز دیکھیں (${totalHouses - houses.length} باقی)`}
+                      ? `Load More (${totalHouses - houses.length} left)`
+                      : `مزید دیکھیں (${totalHouses - houses.length} باقی)`}
                   </button>
                 </div>
               )}

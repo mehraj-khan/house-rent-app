@@ -1,20 +1,29 @@
 import express from 'express';
 import {
+  createDirectBooking,
   createBooking,
-  getBookedDates, // 👈 امپورٹ کیا
+  getBookedDates,
   getLandlordBookings,
   getTenantBookings,
   getAllBookings,
   updateBookingStatus,
 } from '../controllers/bookingController.js';
+import { protect, isAdmin, rateLimiter } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-router.post('/create', createBooking);
-router.get('/booked-dates/:houseId', getBookedDates); // 👈 بک شدہ تاریخوں کا راستہ
-router.get('/all', getAllBookings);
-router.get('/landlord/:landlordId', getLandlordBookings);
-router.get('/tenant/:tenantId', getTenantBookings);
-router.put('/:id/status', updateBookingStatus);
+const directBookingLimiter = rateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: 'Too many booking requests. Please wait a few minutes.',
+});
+
+router.post('/direct', directBookingLimiter, createDirectBooking);
+router.post('/create', protect, createBooking);
+router.get('/booked-dates/:houseId', getBookedDates);
+router.get('/all', protect, isAdmin, getAllBookings);
+router.get('/landlord/:landlordId', protect, getLandlordBookings);
+router.get('/tenant/:tenantId', protect, getTenantBookings);
+router.put('/:id/status', protect, updateBookingStatus);
 
 export default router;

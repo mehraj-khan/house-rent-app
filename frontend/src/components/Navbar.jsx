@@ -20,6 +20,7 @@ import {
   Megaphone,
   Building2,
   Tag,
+  Hotel,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -76,10 +77,14 @@ const Navbar = () => {
   const currentUserId = currentUser?.id || currentUser?._id;
   const queryPurpose = new URLSearchParams(location.search).get('purpose');
 
+  const isHotelActive =
+    location.pathname === '/hotels' ||
+    (location.pathname === '/' && queryPurpose === 'hotel');
   const isBuyActive =
     location.pathname === '/buy' ||
     (location.pathname === '/' && queryPurpose === 'sale');
-  const isRentActive = location.pathname === '/' && !isBuyActive;
+  const isRentActive =
+    location.pathname === '/' && !isBuyActive && !isHotelActive;
 
   const requestDesktopPermission = async () => {
     if (typeof Notification === 'undefined') return;
@@ -271,19 +276,18 @@ const Navbar = () => {
           max-width: 1380px;
           margin: 0 auto;
           height: 66px;
-          padding: 0 22px;
+          padding: 0 20px;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 14px;
+          gap: 10px;
         }
 
-        /* Logo */
         .hr-brand {
           text-decoration: none;
           display: inline-flex;
           align-items: center;
-          gap: 10px;
+          gap: 9px;
           flex-shrink: 0;
         }
         .hr-brand-icon {
@@ -298,14 +302,13 @@ const Navbar = () => {
           box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
         }
         .hr-brand-text {
-          font-size: 17px;
+          font-size: 16.5px;
           font-weight: 800;
           letter-spacing: -0.3px;
           color: #0f172a;
           white-space: nowrap;
         }
 
-        /* Center Segmented Nav */
         .hr-center-track {
           display: inline-flex;
           align-items: center;
@@ -317,7 +320,7 @@ const Navbar = () => {
         }
         .hr-seg-btn {
           height: 34px;
-          padding: 0 13px;
+          padding: 0 11px;
           border: none;
           border-radius: 9px;
           background: transparent;
@@ -327,7 +330,7 @@ const Navbar = () => {
           cursor: pointer;
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: 5px;
           white-space: nowrap;
           transition: all 0.16s ease;
         }
@@ -340,22 +343,26 @@ const Navbar = () => {
           color: #1d4ed8;
           box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
         }
+        .hr-seg-btn.active-hotel {
+          background: #ffffff;
+          color: #7c3aed;
+          box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+        }
         .hr-seg-btn.active-buy {
           background: #ffffff;
           color: #047857;
           box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
         }
 
-        /* Right Side Controls */
         .hr-right-cluster {
           display: flex;
           align-items: center;
-          gap: 6px;
+          gap: 5px;
           flex-shrink: 0;
         }
         .hr-ghost-btn {
           height: 38px;
-          padding: 0 11px;
+          padding: 0 10px;
           border: none;
           border-radius: 10px;
           background: transparent;
@@ -365,7 +372,7 @@ const Navbar = () => {
           cursor: pointer;
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: 5px;
           white-space: nowrap;
           transition: background 0.15s ease, color 0.15s ease;
         }
@@ -379,7 +386,7 @@ const Navbar = () => {
         }
         .hr-admin-btn {
           height: 36px;
-          padding: 0 11px;
+          padding: 0 10px;
           border: 1px solid #1e293b;
           border-radius: 10px;
           background: #0f172a;
@@ -396,11 +403,11 @@ const Navbar = () => {
           width: 1px;
           height: 22px;
           background: #e2e8f0;
-          margin: 0 3px;
+          margin: 0 2px;
         }
         .hr-cta-btn {
           height: 38px;
-          padding: 0 14px;
+          padding: 0 13px;
           border: none;
           border-radius: 10px;
           background: linear-gradient(135deg, #2563eb, #1d4ed8);
@@ -458,7 +465,7 @@ const Navbar = () => {
         }
         .hr-lang-pill {
           height: 38px;
-          padding: 0 10px;
+          padding: 0 9px;
           border-radius: 10px;
           border: 1px solid #e2e8f0;
           background: #ffffff;
@@ -483,12 +490,12 @@ const Navbar = () => {
           background: #f8fafc;
           display: inline-flex;
           align-items: center;
-          gap: 7px;
+          gap: 6px;
         }
         .hr-user-trigger {
           display: inline-flex;
           align-items: center;
-          gap: 7px;
+          gap: 6px;
           cursor: pointer;
           padding-right: 2px;
         }
@@ -509,7 +516,7 @@ const Navbar = () => {
           font-size: 13px;
           font-weight: 600;
           color: #0f172a;
-          max-width: 90px;
+          max-width: 82px;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -549,7 +556,6 @@ const Navbar = () => {
           background: #f8fafc;
         }
 
-        /* Notification Popover */
         .hr-notif-popover {
           position: absolute;
           top: 46px;
@@ -650,7 +656,6 @@ const Navbar = () => {
           color: #94a3b8;
         }
 
-        /* Mobile / Tablet */
         .hr-mobile-controls {
           display: none;
           align-items: center;
@@ -672,7 +677,7 @@ const Navbar = () => {
           display: none;
         }
 
-        @media (max-width: 1180px) {
+        @media (max-width: 1240px) {
           .hr-center-track,
           .hr-right-cluster {
             display: none !important;
@@ -729,6 +734,11 @@ const Navbar = () => {
             background: #eff6ff;
             border-color: #93c5fd;
             color: #1d4ed8;
+          }
+          .hr-drawer-item.active-hotel {
+            background: #f5f3ff;
+            border-color: #c4b5fd;
+            color: #6d28d9;
           }
           .hr-drawer-item.active-buy {
             background: #ecfdf5;
@@ -811,15 +821,24 @@ const Navbar = () => {
           </span>
         </Link>
 
-        {/* 2. Desktop Center Navigation (Unified Sleek Segmented Bar) */}
+        {/* 2. Desktop Center Navigation (Rent | Hotels | Buy | Roommates | Demands) */}
         <nav className="hr-center-track" aria-label="Primary">
           <button
             type="button"
             className={`hr-seg-btn ${isRentActive ? 'active' : ''}`}
             onClick={() => handleNavigate('/?purpose=rent')}
           >
-            <Building2 size={15} />
+            <Building2 size={14} />
             {lang === 'en' ? 'Rent' : 'کرایہ'}
+          </button>
+
+          <button
+            type="button"
+            className={`hr-seg-btn ${isHotelActive ? 'active-hotel' : ''}`}
+            onClick={() => handleNavigate('/hotels')}
+          >
+            <Hotel size={14} />
+            {lang === 'en' ? 'Hotels' : 'ہوٹلز'}
           </button>
 
           <button
@@ -827,7 +846,7 @@ const Navbar = () => {
             className={`hr-seg-btn ${isBuyActive ? 'active-buy' : ''}`}
             onClick={() => handleNavigate('/buy')}
           >
-            <Tag size={15} />
+            <Tag size={14} />
             {lang === 'en' ? 'Buy' : 'خریدیں'}
           </button>
 
@@ -836,7 +855,7 @@ const Navbar = () => {
             className={`hr-seg-btn ${location.pathname === '/roommates' ? 'active' : ''}`}
             onClick={() => handleNavigate('/roommates')}
           >
-            <Users size={15} />
+            <Users size={14} />
             {lang === 'en' ? 'Roommates' : 'روم میٹس'}
           </button>
 
@@ -845,7 +864,7 @@ const Navbar = () => {
             className={`hr-seg-btn ${location.pathname === '/wanted' ? 'active' : ''}`}
             onClick={() => handleNavigate('/wanted')}
           >
-            <Megaphone size={15} />
+            <Megaphone size={14} />
             {lang === 'en' ? 'Demands' : 'ڈیمانڈز'}
           </button>
         </nav>
@@ -891,7 +910,7 @@ const Navbar = () => {
                 onClick={() => handleNavigate('/add-house')}
               >
                 <Plus size={16} strokeWidth={2.6} />
-                {lang === 'en' ? 'List / Sell' : 'پوسٹ کریں'}
+                {lang === 'en' ? 'List / Hotel' : 'پوسٹ کریں'}
               </button>
 
               <button
@@ -1025,7 +1044,7 @@ const Navbar = () => {
       {mobileMenuOpen && (
         <div className="hr-drawer">
           <div className="hr-drawer-section-title">
-            {lang === 'en' ? 'Explore Marketplace' : 'پراپرٹی تلاش کریں'}
+            {lang === 'en' ? 'Explore Marketplace' : 'تلاش کریں'}
           </div>
           <div className="hr-drawer-grid">
             <button
@@ -1035,6 +1054,15 @@ const Navbar = () => {
             >
               <Building2 size={17} />
               {lang === 'en' ? 'Rent Homes' : 'کرایہ کے گھر'}
+            </button>
+
+            <button
+              type="button"
+              className={`hr-drawer-item ${isHotelActive ? 'active-hotel' : ''}`}
+              onClick={() => handleNavigate('/hotels')}
+            >
+              <Hotel size={17} />
+              {lang === 'en' ? 'Hotels & Rooms' : 'ہوٹلز و کمرے'}
             </button>
 
             <button
@@ -1059,9 +1087,10 @@ const Navbar = () => {
               type="button"
               className={`hr-drawer-item ${location.pathname === '/wanted' ? 'active' : ''}`}
               onClick={() => handleNavigate('/wanted')}
+              style={{ gridColumn: '1 / -1' }}
             >
               <Megaphone size={17} />
-              {lang === 'en' ? 'Demands' : 'ڈیمانڈز'}
+              {lang === 'en' ? 'Property Demands' : 'خریدار و کرایہ دار ڈیمانڈز'}
             </button>
           </div>
 
@@ -1077,7 +1106,7 @@ const Navbar = () => {
                 onClick={() => handleNavigate('/add-house')}
               >
                 <Plus size={18} strokeWidth={2.5} />
-                {lang === 'en' ? 'List for Rent / Sell Property' : 'گھر کرایہ یا فروخت کے لیے لگائیں'}
+                {lang === 'en' ? 'List Property / Add Hotel' : 'گھر یا ہوٹل لسٹ کریں'}
               </button>
 
               <div className="hr-drawer-grid" style={{ marginTop: '8px' }}>
@@ -1202,7 +1231,8 @@ const Navbar = () => {
                 style={{ marginTop: 0, height: '44px' }}
                 onClick={() => handleNavigate('/register')}
               >
-                <UserPlus size={16} /> {lang === 'en' ? 'Sign Up' : 'سائن اپ'}
+                <UserPlus size={16} />
+                {lang === 'en' ? 'Sign Up' : 'سائن اپ'}
               </button>
             </div>
           )}

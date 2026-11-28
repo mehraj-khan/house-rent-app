@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
     resetOtp: { type: String, default: null },
     resetOtpExpires: { type: Date, default: null },
     isVerified: { type: Boolean, default: false },
+    savedHouses: [{ type: mongoose.Schema.Types.ObjectId, ref: 'House' }],
 
   },
   { timestamps: true }

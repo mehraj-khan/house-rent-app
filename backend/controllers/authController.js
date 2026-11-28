@@ -8,6 +8,18 @@ import nodemailer from 'nodemailer';
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
+const formatUserPayload = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  isVerified: Boolean(user.isVerified),
+  savedHouses: Array.isArray(user.savedHouses)
+    ? user.savedHouses.map((id) => String(id))
+    : [],
+});
+
 // 1. Forgot Password OTP بھیجنا
 export const sendResetOtp = async (req, res) => {
   try {
@@ -116,13 +128,7 @@ export const googleLogin = async (req, res) => {
     res.status(200).json({
       message: 'Google login successful! 🎉',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
+      user: formatUserPayload(user),
     });
   } catch (error) {
     res.status(500).json({ message: 'Google authentication failed', error: error.message });
@@ -159,13 +165,7 @@ export const registerUser = async (req, res) => {
     res.status(201).json({
       message: 'Account kamyabi se ban gaya hai! 🎉',
       token,
-      user: {
-        id: newUser._id,
-        name: newUser.name,
-        email: newUser.email,
-        phone: newUser.phone,
-        role: newUser.role,
-      },
+      user: formatUserPayload(newUser),
     });
   } catch (error) {
     res.status(500).json({ message: 'Server Error', error: error.message });
@@ -196,13 +196,7 @@ export const loginUser = async (req, res) => {
     res.status(200).json({
       message: 'Login Kamyab raha! ✅',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
+      user: formatUserPayload(user),
     });
   } catch (error) {
     res.status(500).json({ message: 'Server Error', error: error.message });
@@ -268,13 +262,7 @@ export const verifyOTPAndRegister = async (req, res) => {
     res.status(201).json({
       message: 'Account verified & created successfully! 🎉',
       token,
-      user: {
-        id: newUser._id,
-        name: newUser.name,
-        email: newUser.email,
-        phone: newUser.phone,
-        role: newUser.role,
-      },
+      user: formatUserPayload(newUser),
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -286,12 +274,12 @@ export const updateProfile = async (req, res) => {
   try {
     const { userId, name, phone } = req.body;
 
-const targetUserId = req.user?._id || userId;
-const user = await User.findByIdAndUpdate(
-  targetUserId,
-  { name, phone },
-  { new: true }
-).select('-password');
+    const targetUserId = req.user?._id || userId;
+    const user = await User.findByIdAndUpdate(
+      targetUserId,
+      { name, phone },
+      { new: true }
+    ).select('-password');
 
     if (!user) {
       return res.status(404).json({ message: 'User not found!' });
@@ -299,14 +287,62 @@ const user = await User.findByIdAndUpdate(
 
     res.status(200).json({
       message: 'Profile updated successfully! ✅',
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
+      user: formatUserPayload(user),
     });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// 9. ❤️ Wishlist میں پراپرٹی شامل یا ختم کرنا
+export const toggleWishlist = async (req, res) => {
+  try {
+    const userId = req.user?._id;
+    const { houseId } = req.params;
+    if (!userId) return res.status(401).json({ message: 'Please log in first!' });
+
+    const user = await User.findById(userId).select('savedHouses');
+    if (!user) return res.status(404).json({ message: 'User not found!' });
+
+    const alreadySaved = (user.savedHouses || []).some(
+      (id) => String(id) === String(houseId)
+    );
+
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      alreadySaved
+        ? { $pull: { savedHouses: houseId } }
+        : { $addToSet: { savedHouses: houseId } },
+      { new: true }
+    ).select('savedHouses');
+
+    const savedIds = (updatedUser?.savedHouses || []).map((id) => String(id));
+
+    res.status(200).json({
+      saved: !alreadySaved,
+      savedHouses: savedIds,
+      message: !alreadySaved ? 'Saved to Wishlist! ❤️' : 'Removed from Wishlist.',
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// 10. ❤️ یوزر کی سیو کی ہوئی تمام پراپرٹیز لانا
+export const getWishlist = async (req, res) => {
+  try {
+    const userId = req.user?._id;
+    if (!userId) return res.status(401).json({ message: 'Please log in first!' });
+
+    const user = await User.findById(userId)
+      .populate({
+        path: 'savedHouses',
+        populate: { path: 'owner', select: 'name phone isVerified' },
+      })
+      .lean();
+
+    const validHouses = (user?.savedHouses || []).filter(Boolean);
+    res.status(200).json(validHouses);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

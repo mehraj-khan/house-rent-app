@@ -34,6 +34,7 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('overview');
+  const [houseFilter, setHouseFilter] = useState('all'); // 'all' | 'rent' | 'hotel' | 'sale'
   const [stats, setStats] = useState({
     totalUsers: 0,
     totalHouses: 0,
@@ -159,10 +160,17 @@ const AdminDashboard = () => {
 
   const pendingAdsCount = allAds.filter((a) => a.status === 'pending').length;
 
+  const filteredAdminHouses = allHouses.filter((h) => {
+    if (houseFilter === 'sale') return h.purpose === 'sale';
+    if (houseFilter === 'hotel') return h.purpose !== 'sale' && h.propertyType === 'hotel';
+    if (houseFilter === 'rent') return h.purpose !== 'sale' && h.propertyType !== 'hotel';
+    return true;
+  });
+
   const navItems = [
     { key: 'overview', label: 'Overview', icon: <LayoutDashboard size={18} /> },
     { key: 'ads', label: `Ads & Boosts (${allAds.length})`, badge: pendingAdsCount, icon: <Megaphone size={18} /> },
-    { key: 'escrow', label: `Escrow (${allBookings.length})`, icon: <ShieldCheck size={18} /> },
+    { key: 'escrow', label: `Bookings (${allBookings.length})`, icon: <ShieldCheck size={18} /> },
     { key: 'houses', label: `Listings (${allHouses.length})`, icon: <Home size={18} /> },
     { key: 'users', label: `Users (${allUsers.length})`, icon: <Users size={18} /> },
   ];
@@ -304,8 +312,8 @@ const AdminDashboard = () => {
             <h2 style={{ fontSize: '20px', color: '#0f172a', margin: 0 }}>
               {activeTab === 'overview' && 'Platform Overview & Earnings'}
               {activeTab === 'ads' && 'Sponsored Banner Ads & House Boosts'}
-              {activeTab === 'escrow' && 'Escrow Fund Holds & Bank Verifications'}
-              {activeTab === 'houses' && 'All Listed Properties Moderation (Rent & Sale)'}
+              {activeTab === 'escrow' && 'Bookings, Hotels & Escrow Verifications'}
+              {activeTab === 'houses' && 'All Listed Properties Moderation (Rent, Hotels & Sale)'}
               {activeTab === 'users' && 'Registered Users Management'}
             </h2>
             <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0' }}>Live real-time database management</p>
@@ -332,7 +340,7 @@ const AdminDashboard = () => {
               </div>
               <div className="stat-box" style={{ borderLeft: '4px solid #2563eb' }}>
                 <h3 style={{ fontSize: '28px', color: '#2563eb' }}>{stats.totalHouses || 0}</h3>
-                <p style={{ color: '#64748b', fontWeight: 'bold' }}>Total Properties (Rent + Sale)</p>
+                <p style={{ color: '#64748b', fontWeight: 'bold' }}>Total Properties (Rent + Hotels + Sale)</p>
               </div>
               <div className="stat-box" style={{ borderLeft: '4px solid #9333ea' }}>
                 <h3 style={{ fontSize: '28px', color: '#9333ea' }}>{stats.totalUsers || 0}</h3>
@@ -344,8 +352,9 @@ const AdminDashboard = () => {
               <h3 style={{ marginTop: 0, marginBottom: '10px' }}>Admin Quick Guide:</h3>
               <p style={{ color: '#475569', lineHeight: '1.7', margin: 0 }}>
                 • <b>Ads &amp; Boosts</b> ٹیب میں جا کر نئے Banner Ads اور House Boosts کی TID چیک کر کے Approve کریں۔<br />
-                • <b>Escrow</b> ٹیب میں کرایہ اور بیعانہ (Bayana) ٹوکنز کی تصدیق کریں۔<br />
-                • <b>Listings</b> میں فیک اشتہار ڈیلیٹ کریں اور <b>Users</b> میں فراڈ اکاؤنٹ بین کریں۔
+                • <b>Bookings</b> ٹیب میں ہوٹل کی ڈائریکٹ بکنگز اور Escrow ٹوکنز کی مانیٹرنگ کریں۔<br />
+                • <b>Listings</b> میں Rent، Hotels اور Sale پراپرٹیز چیک کریں اور فیک اشتہار ڈیلیٹ کریں۔<br />
+                • <b>Users</b> ٹیب میں مالکان/ہوٹلز کو Verify ✅ کریں یا فراڈ اکاؤنٹ بین کریں۔
               </p>
             </div>
           </div>
@@ -474,130 +483,295 @@ const AdminDashboard = () => {
           </div>
         )}
 
-        {/* 3. ESCROW */}
+        {/* 3. BOOKINGS & ESCROW */}
         {activeTab === 'escrow' && (
           <div style={{ display: 'grid', gap: '15px' }}>
             {allBookings.length === 0 ? (
               <div className="house-card" style={{ padding: '30px', textAlign: 'center' }}>
-                <p style={{ color: '#64748b' }}>No escrow bookings found.</p>
+                <p style={{ color: '#64748b' }}>No bookings found.</p>
               </div>
             ) : (
-              allBookings.map((b) => (
-                <div key={b._id} className="house-card" style={{ padding: '20px', borderLeft: b.status === 'pending_admin' ? '5px solid #ca8a04' : b.status === 'holding_escrow' ? '5px solid #2563eb' : '5px solid #16a34a' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
-                    <div>
-                      <span style={{ fontSize: '10px', fontWeight: 'bold', padding: '2px 7px', borderRadius: '6px', background: b.rentType === 'sale' ? '#ecfdf5' : '#eff6ff', color: b.rentType === 'sale' ? '#047857' : '#1d4ed8' }}>
-                        {b.rentType === 'sale' ? '🏷️ BAYANA / SALE' : '🏢 RENT'}
+              allBookings.map((b) => {
+                const isDirect =
+                  b.bookingMode === 'direct' ||
+                  b.paymentMethod === 'Pay at Property' ||
+                  b.status === 'pending_hotel';
+                const clientName = b.guestName || b.tenant?.name || 'Guest';
+                const clientPhone = b.guestPhone || b.tenant?.phone || 'N/A';
+
+                return (
+                  <div
+                    key={b._id}
+                    className="house-card"
+                    style={{
+                      padding: '20px',
+                      borderLeft:
+                        b.status === 'pending_admin'
+                          ? '5px solid #ca8a04'
+                          : b.status === 'pending_hotel'
+                          ? '5px solid #7c3aed'
+                          : b.status === 'holding_escrow'
+                          ? '5px solid #2563eb'
+                          : b.status === 'declined' || b.status === 'cancelled' || b.status === 'refunded'
+                          ? '5px solid #dc2626'
+                          : '5px solid #16a34a',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
+                      <div>
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 'bold',
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: isDirect
+                              ? '#f5f3ff'
+                              : b.rentType === 'sale'
+                              ? '#ecfdf5'
+                              : '#eff6ff',
+                            color: isDirect
+                              ? '#6d28d9'
+                              : b.rentType === 'sale'
+                              ? '#047857'
+                              : '#1d4ed8',
+                          }}
+                        >
+                          {isDirect
+                            ? '🏨 DIRECT / PAY AT PROPERTY'
+                            : b.rentType === 'sale'
+                            ? '🏷️ BAYANA / SALE'
+                            : '🏢 RENT (ESCROW)'}
+                        </span>
+                        <h4 style={{ fontSize: '18px', color: '#1e293b', margin: '6px 0 4px' }}>
+                          {b.house?.title || 'Property'} ({b.house?.city || 'N/A'})
+                        </h4>
+                        <div style={{ fontSize: '13px', color: '#475569', margin: '4px 0 8px' }}>
+                          Client: <b>{clientName}</b> ({clientPhone}) | Owner: <b>{b.landlord?.name || 'N/A'}</b> ({b.landlord?.phone || 'N/A'})
+                        </div>
+
+                        {isDirect ? (
+                          <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'inline-block', fontSize: '13px' }}>
+                            📅 <b>{new Date(b.checkIn).toLocaleDateString()}</b> → <b>{new Date(b.checkOut).toLocaleDateString()}</b> •{' '}
+                            {b.roomsCount || 1} Room(s) • {b.guestsCount || 1} Guest(s) • Pay at Property:{' '}
+                            <b style={{ color: '#16a34a' }}>PKR {(b.totalAmount || 0).toLocaleString()}</b>
+                          </div>
+                        ) : (
+                          <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'inline-block' }}>
+                            Method: <b>{b.paymentMethod}</b> | TID: <b style={{ color: '#2563eb', fontSize: '16px' }}>{b.transactionId || 'N/A'}</b> | Total:{' '}
+                            <b>PKR {(b.totalAmount || b.tokenAmount || 0).toLocaleString()}</b> (Fee: PKR {(b.platformFee || 0).toLocaleString()})
+                          </div>
+                        )}
+                      </div>
+
+                      <span
+                        style={{
+                          padding: '6px 14px',
+                          borderRadius: '20px',
+                          fontSize: '12px',
+                          fontWeight: 'bold',
+                          background:
+                            b.status === 'pending_admin'
+                              ? '#fef9c3'
+                              : b.status === 'pending_hotel'
+                              ? '#f5f3ff'
+                              : b.status === 'holding_escrow'
+                              ? '#eff6ff'
+                              : b.status === 'confirmed' || b.status === 'tenant_approved'
+                              ? '#dcfce7'
+                              : b.status === 'landlord_paid'
+                              ? '#16a34a'
+                              : '#fee2e2',
+                          color:
+                            b.status === 'pending_admin'
+                              ? '#854d0e'
+                              : b.status === 'pending_hotel'
+                              ? '#6d28d9'
+                              : b.status === 'holding_escrow'
+                              ? '#2563eb'
+                              : b.status === 'confirmed' || b.status === 'tenant_approved'
+                              ? '#166534'
+                              : b.status === 'landlord_paid'
+                              ? '#fff'
+                              : '#dc2626',
+                        }}
+                      >
+                        {(b.status || 'pending').replace('_', ' ').toUpperCase()}
                       </span>
-                      <h4 style={{ fontSize: '18px', color: '#1e293b', margin: '4px 0' }}>
-                        {b.house?.title || 'Property'} ({b.house?.city || 'N/A'})
-                      </h4>
-                      <div style={{ fontSize: '13px', color: '#475569', margin: '6px 0' }}>
-                        Client: <b>{b.tenant?.name || 'N/A'}</b> ({b.tenant?.phone || 'N/A'}) | Owner: <b>{b.landlord?.name || 'N/A'}</b> ({b.landlord?.phone || 'N/A'})
-                      </div>
-                      <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'inline-block' }}>
-                        Method: <b>{b.paymentMethod}</b> | TID: <b style={{ color: '#2563eb', fontSize: '16px' }}>{b.transactionId}</b> | Total: <b>PKR {(b.totalAmount || b.tokenAmount || 0).toLocaleString()}</b> (Fee: PKR {(b.platformFee || 0).toLocaleString()})
-                      </div>
                     </div>
 
-                    <span
-                      style={{
-                        padding: '6px 14px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold',
-                        background: b.status === 'pending_admin' ? '#fef9c3' : b.status === 'holding_escrow' ? '#eff6ff' : b.status === 'tenant_approved' ? '#dcfce7' : b.status === 'landlord_paid' ? '#16a34a' : '#fee2e2',
-                        color: b.status === 'pending_admin' ? '#854d0e' : b.status === 'holding_escrow' ? '#2563eb' : b.status === 'tenant_approved' ? '#166534' : b.status === 'landlord_paid' ? '#fff' : '#dc2626',
-                      }}
-                    >
-                      {(b.status || 'pending').replace('_', ' ').toUpperCase()}
-                    </span>
-                  </div>
+                    <div style={{ marginTop: '15px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                      {b.status === 'pending_hotel' && (
+                        <>
+                          <button
+                            onClick={() => handleBookingAction(b._id, 'confirmed', 'Confirm this booking as Admin?')}
+                            style={{ background: '#16a34a', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          >
+                            ✓ Confirm Booking
+                          </button>
+                          <button
+                            onClick={() => handleBookingAction(b._id, 'declined', 'Decline this booking?')}
+                            style={{ background: '#dc2626', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          >
+                            ✕ Decline
+                          </button>
+                        </>
+                      )}
 
-                  <div style={{ marginTop: '15px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                    {b.status === 'pending_admin' && (
-                      <>
+                      {b.status === 'pending_admin' && (
+                        <>
+                          <button
+                            onClick={() => handleBookingAction(b._id, 'holding_escrow', `Confirm PKR ${(b.totalAmount || b.tokenAmount || 0).toLocaleString()} received in your JazzCash/EasyPaisa?`)}
+                            style={{ background: '#16a34a', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          >
+                            ✓ Confirm Payment Received (Hold in Escrow)
+                          </button>
+                          <button
+                            onClick={() => handleBookingAction(b._id, 'refunded', 'Reject invalid TID?')}
+                            style={{ background: '#dc2626', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          >
+                            ✕ Invalid TID (Reject)
+                          </button>
+                        </>
+                      )}
+
+                      {b.status === 'tenant_approved' && (
                         <button
-                          onClick={() => handleBookingAction(b._id, 'holding_escrow', `Confirm PKR ${(b.totalAmount || b.tokenAmount || 0).toLocaleString()} received in your JazzCash/EasyPaisa?`)}
-                          style={{ background: '#16a34a', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          onClick={() => handleBookingAction(b._id, 'landlord_paid', `Send PKR ${(b.landlordAmount || 0).toLocaleString()} to Owner (${b.landlord?.phone}) and complete deal?`)}
+                          style={{ background: '#2563eb', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
                         >
-                          ✓ Confirm Payment Received (Hold in Escrow)
+                          💰 Release PKR {(b.landlordAmount || 0).toLocaleString()} to Owner (Keep PKR {(b.platformFee || 0).toLocaleString()} Fee)
                         </button>
+                      )}
+
+                      {b.status === 'holding_escrow' && (
                         <button
-                          onClick={() => handleBookingAction(b._id, 'refunded', 'Reject invalid TID?')}
-                          style={{ background: '#dc2626', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          onClick={() => handleBookingAction(b._id, 'refunded', `Refund PKR ${(b.totalAmount || b.tokenAmount || 0).toLocaleString()} to client?`)}
+                          style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer' }}
                         >
-                          ✕ Invalid TID (Reject)
+                          Refund Client (Cancel / Fraud)
                         </button>
-                      </>
-                    )}
-
-                    {b.status === 'tenant_approved' && (
-                      <button
-                        onClick={() => handleBookingAction(b._id, 'landlord_paid', `Send PKR ${(b.landlordAmount || 0).toLocaleString()} to Owner (${b.landlord?.phone}) and complete deal?`)}
-                        style={{ background: '#2563eb', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
-                      >
-                        💰 Release PKR {(b.landlordAmount || 0).toLocaleString()} to Owner (Keep PKR {(b.platformFee || 0).toLocaleString()} Fee)
-                      </button>
-                    )}
-
-                    {b.status === 'holding_escrow' && (
-                      <button
-                        onClick={() => handleBookingAction(b._id, 'refunded', `Refund PKR ${(b.totalAmount || b.tokenAmount || 0).toLocaleString()} to client?`)}
-                        style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer' }}
-                      >
-                        Refund Client (Cancel / Fraud)
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
 
-        {/* 4. HOUSES (Rent & Sale) */}
+        {/* 4. HOUSES (Rent, Hotels & Sale) */}
         {activeTab === 'houses' && (
-          <div className="houses-grid">
-            {allHouses.map((house) => {
-              const isSale = house.purpose === 'sale';
-              return (
-                <div key={house._id} className="house-card" style={{ position: 'relative' }}>
-                  <img
-                    src={house.images?.[0] || 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=600'}
-                    alt={house.title}
-                    className="house-img"
-                  />
-                  <span style={{ position: 'absolute', top: '10px', left: '10px', fontSize: '10px', fontWeight: 'bold', padding: '3px 8px', borderRadius: '8px', background: isSale ? '#047857' : '#2563eb', color: '#fff' }}>
-                    {isSale ? '🏷️ SALE' : '🏢 RENT'}
-                  </span>
-                  {house.isFeaturedActive && (
-                    <span style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '10px', fontWeight: 'bold', padding: '3px 8px', borderRadius: '8px', background: '#f59e0b', color: '#fff' }}>
-                      ⚡ FEATURED
+          <div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+              {[
+                { key: 'all', label: `All (${allHouses.length})` },
+                { key: 'rent', label: '🏢 Monthly Rent' },
+                { key: 'hotel', label: '🏨 Hotels' },
+                { key: 'sale', label: '🏷️ For Sale' },
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setHouseFilter(f.key)}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: '999px',
+                    fontSize: '12.5px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    border: houseFilter === f.key ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                    background: houseFilter === f.key ? '#eff6ff' : '#fff',
+                    color: houseFilter === f.key ? '#1d4ed8' : '#475569',
+                  }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="houses-grid">
+              {filteredAdminHouses.map((house) => {
+                const isSale = house.purpose === 'sale';
+                const isHotel = !isSale && house.propertyType === 'hotel';
+
+                return (
+                  <div key={house._id} className="house-card" style={{ position: 'relative' }}>
+                    <img
+                      src={house.images?.[0] || 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=600'}
+                      alt={house.title}
+                      className="house-img"
+                    />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '10px',
+                        left: '10px',
+                        fontSize: '10px',
+                        fontWeight: 'bold',
+                        padding: '3px 8px',
+                        borderRadius: '8px',
+                        background: isHotel ? '#7c3aed' : isSale ? '#047857' : '#2563eb',
+                        color: '#fff',
+                      }}
+                    >
+                      {isHotel ? '🏨 HOTEL' : isSale ? '🏷️ SALE' : '🏢 RENT'}
                     </span>
-                  )}
 
-                  <div className="house-info">
-                    <div className="house-price" style={{ color: isSale ? '#047857' : '#0f172a' }}>
-                      {isSale ? `PKR ${formatPKR(house.salePrice)}` : `PKR ${(house.rentPrice || 0).toLocaleString()} / mo`}
-                    </div>
-                    <div className="house-title">{house.title}</div>
-                    <p style={{ fontSize: '12.5px', color: '#64748b', margin: '4px 0 6px' }}>
-                      Owner: <b>{house.owner?.name || 'N/A'}</b> ({house.owner?.phone || 'N/A'})
-                    </p>
-                    <p style={{ fontSize: '11.5px', color: '#475569', margin: '0 0 10px' }}>
-                      👁️ {house.views || 0} views • Quality: <b>{house.qualityScore || 0}/100</b>
-                    </p>
+                    {isHotel && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: '10px',
+                          right: '10px',
+                          fontSize: '10px',
+                          fontWeight: 'bold',
+                          padding: '3px 8px',
+                          borderRadius: '8px',
+                          background: house.isAvailable !== false ? '#16a34a' : '#dc2626',
+                          color: '#fff',
+                        }}
+                      >
+                        {house.isAvailable !== false ? '🟢 Available' : '🔴 Full'}
+                      </span>
+                    )}
 
-                    <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid #f1f5f9', paddingTop: '10px' }}>
-                      <button className="btn-secondary" style={{ flex: 1, padding: '6px' }} onClick={() => navigate(`/house/${house._id}`)}>
-                        View
-                      </button>
-                      <button onClick={() => handleDeleteHouse(house._id)} style={{ background: '#dc2626', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }} title="Delete Fake Listing">
-                        <Trash2 size={16} />
-                      </button>
+                    {!isHotel && house.isFeaturedActive && (
+                      <span style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '10px', fontWeight: 'bold', padding: '3px 8px', borderRadius: '8px', background: '#f59e0b', color: '#fff' }}>
+                        ⚡ FEATURED
+                      </span>
+                    )}
+
+                    <div className="house-info">
+                      <div className="house-price" style={{ color: isHotel ? '#6d28d9' : isSale ? '#047857' : '#0f172a' }}>
+                        {isHotel
+                          ? `PKR ${(house.pricePerDay || 0).toLocaleString()} / night`
+                          : isSale
+                          ? `PKR ${formatPKR(house.salePrice)}`
+                          : `PKR ${(house.rentPrice || 0).toLocaleString()} / mo`}
+                      </div>
+                      <div className="house-title">{house.title}</div>
+                      <p style={{ fontSize: '12.5px', color: '#64748b', margin: '4px 0 6px' }}>
+                        Owner: <b>{house.owner?.name || 'N/A'}</b> ({house.owner?.phone || 'N/A'})
+                      </p>
+                      <p style={{ fontSize: '11.5px', color: '#475569', margin: '0 0 10px' }}>
+                        👁️ {house.views || 0} views • Quality: <b>{house.qualityScore || 0}/100</b>
+                        {isHotel && <> • Rooms: <b>{house.totalRooms || 1}</b></>}
+                      </p>
+
+                      <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid #f1f5f9', paddingTop: '10px' }}>
+                        <button className="btn-secondary" style={{ flex: 1, padding: '6px' }} onClick={() => navigate(`/house/${house._id}`)}>
+                          View
+                        </button>
+                        <button onClick={() => handleDeleteHouse(house._id)} style={{ background: '#dc2626', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }} title="Delete Fake Listing">
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
 

@@ -6,9 +6,9 @@ const houseSchema = new mongoose.Schema(
     purpose: { type: String, enum: ['rent', 'sale'], default: 'rent' },
     propertyType: {
       type: String,
-      enum: ['house', 'flat', 'plot', 'portion', 'commercial'],
+      enum: ['house', 'flat', 'plot', 'portion', 'commercial' ,'hotel'],
       default: 'house',
-    },
+  },
 
     title: { type: String, required: true },
     description: { type: String, required: true },
@@ -50,9 +50,11 @@ const houseSchema = new mongoose.Schema(
     images: [{ type: String }],
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false },
     isAvailable: { type: Boolean, default: true },
+    totalRooms: { type: Number, default: 1 },
+    blockedDates: [{ type: String }],
 
     // Shared / Roommate Fields
-    isShared: { type: Boolean, default: false },
+  isShared: { type: Boolean, default: false },
     totalBeds: { type: Number, default: 1 },
     pricePerPerson: { type: Number, default: 0 },
     sharedGender: { type: String, enum: ['boys', 'girls', 'any'], default: 'any' },

@@ -61,6 +61,8 @@ function App() {
         <Route path="/wanted" element={<TenantRequestsFeed />} />
         <Route path="/post-request" element={<PostTenantRequest />} />
         <Route path="/advertise" element={<Advertise />} />
+        <Route path="/hotels" element={<Home defaultPurpose="hotel" />} />
+
       </Routes>
       <Footer />
       <InstallAppBanner />

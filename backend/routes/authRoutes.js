@@ -8,6 +8,8 @@ import {
   verifyOTPAndRegister,
   sendResetOtp,
   resetPassword,
+  getWishlist,
+  toggleWishlist,
 } from '../controllers/authController.js';
 import { protect, rateLimiter } from '../middleware/authMiddleware.js';
 
@@ -37,5 +39,8 @@ router.post('/reset-password', authLimiter, resetPassword);
 // ای میل تصدیق کے راستے
 router.post('/send-otp', otpLimiter, sendVerificationOTP);
 router.post('/verify-otp', authLimiter, verifyOTPAndRegister);
+router.get('/wishlist', protect, getWishlist);
+router.post('/wishlist/:houseId', protect, toggleWishlist);
+
 
 export default router;

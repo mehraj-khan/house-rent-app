@@ -9,19 +9,26 @@ import {
   Save,
   Edit3,
   CheckCircle,
+  XCircle,
   Trash2,
   PlusCircle,
   Home,
   CalendarCheck,
   Inbox,
   Rocket,
+  MessageCircle,
+  Heart,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import HouseCard from '../components/HouseCard.jsx';
 
 const API_URL =
   window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:5000'
     : 'https://house-rent-app-ten.vercel.app';
+
+// 🔒 ابھی اعتماد بنانے کے لیے آن لائن پیمنٹ/بوسٹ بند ہے (بعد میں آن کرنے کے لیے true کر دیں)
+const ENABLE_ONLINE_PAYMENT = false;
 
 const formatPKR = (amount) => {
   const num = Number(amount) || 0;
@@ -30,10 +37,17 @@ const formatPKR = (amount) => {
   return num.toLocaleString();
 };
 
+const formatWa = (phone) => {
+  if (!phone) return '';
+  let cleaned = String(phone).replace(/[^0-9]/g, '');
+  if (cleaned.startsWith('0')) cleaned = '92' + cleaned.substring(1);
+  return cleaned;
+};
+
 const BOOST_PRICES = { 7: 500, 15: 900, 30: 1500 };
 
 const Dashboard = () => {
-  const { currentUser, login, lang } = useAuth();
+  const { currentUser, login, lang, savedIds } = useAuth();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('profile');
@@ -47,7 +61,8 @@ const Dashboard = () => {
 
   const [myHouses, setMyHouses] = useState([]);
   const [myBookings, setMyBookings] = useState([]);
-  const [incomingTokens, setIncomingTokens] = useState([]);
+  const [incomingBookings, setIncomingBookings] = useState([]);
+  const [savedHouses, setSavedHouses] = useState([]);
 
   // House Boost Modal States
   const [boostHouse, setBoostHouse] = useState(null);
@@ -74,15 +89,17 @@ const Dashboard = () => {
   const fetchDashboardData = async () => {
     if (!currentUserId) return;
     try {
-      const [housesRes, bookingsRes, incomingRes] = await Promise.all([
+      const [housesRes, bookingsRes, incomingRes, wishlistRes] = await Promise.all([
         axios.get(`${API_URL}/api/houses/owner/${currentUserId}`).catch(() => ({ data: [] })),
         axios.get(`${API_URL}/api/bookings/tenant/${currentUserId}`).catch(() => ({ data: [] })),
         axios.get(`${API_URL}/api/bookings/landlord/${currentUserId}`).catch(() => ({ data: [] })),
+        axios.get(`${API_URL}/api/auth/wishlist`).catch(() => ({ data: [] })),
       ]);
 
       setMyHouses(housesRes.data || []);
       setMyBookings(bookingsRes.data || []);
-      setIncomingTokens(incomingRes.data || []);
+      setIncomingBookings(incomingRes.data || []);
+      setSavedHouses(Array.isArray(wishlistRes.data) ? wishlistRes.data : []);
     } catch (err) {
       console.error(err);
     }
@@ -91,6 +108,12 @@ const Dashboard = () => {
   useEffect(() => {
     fetchDashboardData();
   }, [currentUserId]);
+
+  useEffect(() => {
+    if (Array.isArray(savedIds)) {
+      setSavedHouses((prev) => prev.filter((h) => savedIds.includes(String(h._id))));
+    }
+  }, [savedIds]);
 
   if (!currentUser) {
     return (
@@ -152,6 +175,42 @@ const Dashboard = () => {
     }
   };
 
+  const handleBookingRespond = async (bookingId, status) => {
+    const label = status === 'confirmed' ? 'Confirm this booking?' : 'Decline this booking?';
+    if (!window.confirm(label)) return;
+    try {
+      await axios.put(`${API_URL}/api/bookings/${bookingId}/status`, { status });
+      alert(status === 'confirmed' ? 'Booking Confirmed! Guest notified ✅' : 'Booking Declined.');
+      fetchDashboardData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error');
+    }
+  };
+
+  const handleToggleHotelAvailability = async (house) => {
+    const nextStatus = house.isAvailable === false;
+    try {
+      await axios.put(`${API_URL}/api/houses/${house._id}/availability`, {
+        isAvailable: nextStatus,
+      });
+      setMyHouses((prev) =>
+        prev.map((h) => (h._id === house._id ? { ...h, isAvailable: nextStatus } : h))
+      );
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error');
+    }
+  };
+
+  const handleCancelMyBooking = async (bookingId) => {
+    if (!window.confirm('Cancel this booking request?')) return;
+    try {
+      await axios.put(`${API_URL}/api/bookings/${bookingId}/status`, { status: 'cancelled' });
+      fetchDashboardData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error');
+    }
+  };
+
   const handleBoostSubmit = async (e) => {
     e.preventDefault();
     if (!boostHouse) return;
@@ -182,9 +241,14 @@ const Dashboard = () => {
 
   const filteredHouses = myHouses.filter((h) => {
     if (propertyFilter === 'sale') return h.purpose === 'sale';
-    if (propertyFilter === 'rent') return h.purpose !== 'sale';
+    if (propertyFilter === 'hotel') return h.purpose !== 'sale' && h.propertyType === 'hotel';
+    if (propertyFilter === 'rent') return h.purpose !== 'sale' && h.propertyType !== 'hotel';
     return true;
   });
+
+  const pendingBookingsCount = incomingBookings.filter(
+    (b) => b.status === 'pending_hotel'
+  ).length;
 
   return (
     <div className="dash-wrapper">
@@ -310,7 +374,7 @@ const Dashboard = () => {
 
           <button className="btn-primary" onClick={() => navigate('/add-house')}>
             <PlusCircle size={16} />{' '}
-            {lang === 'en' ? 'List / Sell Property' : 'نیا گھر لگائیں / بیچیں'}
+            {lang === 'en' ? 'List Hotel / Property' : 'ہوٹل یا گھر لگائیں'}
           </button>
         </div>
       </div>
@@ -330,6 +394,20 @@ const Dashboard = () => {
 
         <button
           className="dash-tab-btn"
+          onClick={() => setActiveTab('saved')}
+          style={{
+            background: activeTab === 'saved' ? '#ef4444' : '#fef2f2',
+            color: activeTab === 'saved' ? '#fff' : '#dc2626',
+          }}
+        >
+          <Heart size={16} />{' '}
+          {lang === 'en'
+            ? `Saved (${savedHouses.length})`
+            : `پسندیدہ (${savedHouses.length})`}
+        </button>
+
+        <button
+          className="dash-tab-btn"
           onClick={() => setActiveTab('my-bookings')}
           style={{
             background: activeTab === 'my-bookings' ? '#2563eb' : '#f1f5f9',
@@ -338,8 +416,8 @@ const Dashboard = () => {
         >
           <CalendarCheck size={16} />{' '}
           {lang === 'en'
-            ? `Booked / Bayana (${myBookings.length})`
-            : `میری بکنگز / بیعانہ (${myBookings.length})`}
+            ? `My Bookings (${myBookings.length})`
+            : `میری بکنگز (${myBookings.length})`}
         </button>
 
         <button
@@ -356,19 +434,32 @@ const Dashboard = () => {
             : `میری پراپرٹیز (${myHouses.length})`}
         </button>
 
-        {incomingTokens.length > 0 && (
+        {(incomingBookings.length > 0 || myHouses.length > 0) && (
           <button
             className="dash-tab-btn"
-            onClick={() => setActiveTab('incoming-tokens')}
+            onClick={() => setActiveTab('incoming-bookings')}
             style={{
-              background: activeTab === 'incoming-tokens' ? '#16a34a' : '#f0fdf4',
-              color: activeTab === 'incoming-tokens' ? '#fff' : '#166534',
+              background: activeTab === 'incoming-bookings' ? '#16a34a' : '#f0fdf4',
+              color: activeTab === 'incoming-bookings' ? '#fff' : '#166534',
             }}
           >
             <Inbox size={16} />{' '}
             {lang === 'en'
-              ? `Tokens Received (${incomingTokens.length})`
-              : `موصول شدہ بیعانہ (${incomingTokens.length})`}
+              ? `Guest Bookings (${incomingBookings.length})`
+              : `گاہکوں کی بکنگز (${incomingBookings.length})`}
+            {pendingBookingsCount > 0 && (
+              <span
+                style={{
+                  background: '#ef4444',
+                  color: '#fff',
+                  fontSize: '11px',
+                  padding: '1px 7px',
+                  borderRadius: '999px',
+                }}
+              >
+                {pendingBookingsCount} New
+              </span>
+            )}
           </button>
         )}
       </div>
@@ -499,17 +590,44 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* TAB 2: Bookings & Bayana */}
+      {/* TAB: Saved Wishlist */}
+      {activeTab === 'saved' && (
+        <div>
+          <h3 style={{ marginBottom: '15px' }}>
+            ❤️ {lang === 'en' ? `My Saved Properties (${savedHouses.length})` : `محفوظ کردہ پراپرٹیز (${savedHouses.length})`}
+          </h3>
+          {savedHouses.length === 0 ? (
+            <div className="house-card" style={{ padding: '30px', textAlign: 'center' }}>
+              <p style={{ color: '#64748b' }}>
+                {lang === 'en'
+                  ? 'You have not saved any properties or hotels yet. Tap ❤️ on any listing to save it!'
+                  : 'آپ نے ابھی تک کوئی پراپرٹی یا ہوٹل سیو نہیں کیا۔ کسی بھی لسٹنگ پر ❤️ دبائیں!'}
+              </p>
+              <button className="btn-primary" onClick={() => navigate('/')} style={{ marginTop: '10px' }}>
+                Explore Properties
+              </button>
+            </div>
+          ) : (
+            <div className="dash-houses-grid">
+              {savedHouses.map((house) => (
+                <HouseCard key={house._id} house={house} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: Guest's Own Bookings */}
       {activeTab === 'my-bookings' && (
         <div>
           <h3 style={{ marginBottom: '15px' }}>
-            My Bookings &amp; Bayana Tokens ({myBookings.length})
+            My Room &amp; Stay Bookings ({myBookings.length})
           </h3>
           {myBookings.length === 0 ? (
             <div className="house-card" style={{ padding: '30px', textAlign: 'center' }}>
-              <p style={{ color: '#64748b' }}>You haven&apos;t reserved any stays or properties yet.</p>
+              <p style={{ color: '#64748b' }}>You haven&apos;t booked any rooms or stays yet.</p>
               <button className="btn-secondary" onClick={() => navigate('/')} style={{ marginTop: '10px' }}>
-                Explore Properties
+                Explore Hotels &amp; Homes
               </button>
             </div>
           ) : (
@@ -519,7 +637,7 @@ const Dashboard = () => {
                   <div className="dash-booking-left">
                     <img
                       src={b.house?.images?.[0] || 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=600'}
-                      alt="House"
+                      alt="Property"
                       className="dash-booking-img"
                     />
                     <div style={{ minWidth: 0 }}>
@@ -529,8 +647,11 @@ const Dashboard = () => {
                       <p style={{ margin: '3px 0', fontSize: '13px', color: '#64748b', overflowWrap: 'anywhere' }}>
                         {b.house?.address}, {b.house?.city}
                       </p>
+                      <p style={{ margin: '3px 0', fontSize: '12px', color: '#334155' }}>
+                        📅 {new Date(b.checkIn).toLocaleDateString()} → {new Date(b.checkOut).toLocaleDateString()} ({b.roomsCount || 1} Room, {b.guestsCount || 1} Guests)
+                      </p>
                       <p style={{ margin: 0, fontSize: '12px', color: '#2563eb', overflowWrap: 'anywhere' }}>
-                        Owner: <b>{b.landlord?.name}</b> ({b.landlord?.phone})
+                        Hotel/Owner: <b>{b.landlord?.name}</b> ({b.landlord?.phone})
                       </p>
                     </div>
                   </div>
@@ -546,21 +667,44 @@ const Dashboard = () => {
                         fontWeight: 'bold',
                         display: 'inline-block',
                         background:
-                          b.status === 'holding_escrow'
-                            ? '#eff6ff'
-                            : b.status === 'tenant_approved'
+                          b.status === 'confirmed' || b.status === 'tenant_approved'
                             ? '#dcfce7'
+                            : b.status === 'declined' || b.status === 'cancelled'
+                            ? '#fee2e2'
                             : '#fef9c3',
                         color:
-                          b.status === 'holding_escrow'
-                            ? '#2563eb'
-                            : b.status === 'tenant_approved'
+                          b.status === 'confirmed' || b.status === 'tenant_approved'
                             ? '#166534'
+                            : b.status === 'declined' || b.status === 'cancelled'
+                            ? '#dc2626'
                             : '#854d0e',
                       }}
                     >
-                      {b.status?.replace('_', ' ').toUpperCase()}
+                      {b.status === 'pending_hotel'
+                        ? 'WAITING FOR HOTEL'
+                        : b.status?.replace('_', ' ').toUpperCase()}
                     </span>
+                    {b.status === 'pending_hotel' && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancelMyBooking(b._id)}
+                        style={{
+                          marginTop: '6px',
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid #fecaca',
+                          background: '#fef2f2',
+                          color: '#dc2626',
+                          fontSize: '11px',
+                          fontWeight: 'bold',
+                          cursor: 'pointer',
+                          display: 'block',
+                          marginLeft: 'auto',
+                        }}
+                      >
+                        Cancel Request
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -569,7 +713,7 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* TAB 3: My Properties (Rent + Sale + Boost Ad) */}
+      {/* TAB 3: My Properties */}
       {activeTab === 'my-properties' && (
         <div>
           <div className="dash-section-head">
@@ -579,6 +723,7 @@ const Dashboard = () => {
                 {[
                   { key: 'all', label: 'All' },
                   { key: 'rent', label: '🏢 Rent' },
+                  { key: 'hotel', label: '🏨 Hotels' },
                   { key: 'sale', label: '🏷️ For Sale' },
                 ].map((f) => (
                   <button
@@ -611,13 +756,14 @@ const Dashboard = () => {
             <div className="house-card" style={{ padding: '30px', textAlign: 'center' }}>
               <p style={{ color: '#64748b' }}>No properties found in this category.</p>
               <button className="btn-primary" onClick={() => navigate('/add-house')} style={{ marginTop: '10px' }}>
-                List / Sell a Property
+                List Hotel or Property
               </button>
             </div>
           ) : (
             <div className="dash-houses-grid">
               {filteredHouses.map((house) => {
                 const isSale = house.purpose === 'sale';
+                const isHotel = !isSale && house.propertyType === 'hotel';
                 const isFeaturedActive = Boolean(
                   house.isFeatured &&
                     house.featuredUntil &&
@@ -652,11 +798,11 @@ const Dashboard = () => {
                           fontWeight: 'bold',
                           padding: '3px 8px',
                           borderRadius: '8px',
-                          background: isSale ? '#047857' : '#2563eb',
+                          background: isHotel ? '#7c3aed' : isSale ? '#047857' : '#2563eb',
                           color: '#fff',
                         }}
                       >
-                        {isSale ? '🏷️ FOR SALE' : '🏢 FOR RENT'}
+                        {isHotel ? '🏨 HOTEL' : isSale ? '🏷️ FOR SALE' : '🏢 FOR RENT'}
                       </span>
 
                       {isFeaturedActive && (
@@ -679,7 +825,9 @@ const Dashboard = () => {
 
                       <div className="house-info">
                         <div className="house-price" style={{ color: isSale ? '#047857' : '#0f172a' }}>
-                          {isSale
+                          {isHotel
+                            ? `PKR ${(house.pricePerDay || 0).toLocaleString()} / night`
+                            : isSale
                             ? `PKR ${formatPKR(house.salePrice)}`
                             : `PKR ${(house.rentPrice || 0).toLocaleString()} / mo`}
                         </div>
@@ -689,15 +837,33 @@ const Dashboard = () => {
                         </div>
                         <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
                           👁️ {house.views || 0} views
-                          {isFeaturedActive && (
-                            <> • Featured till {new Date(house.featuredUntil).toLocaleDateString()}</>
-                          )}
                         </div>
                       </div>
                     </div>
 
                     <div style={{ padding: '0 16px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {!isFeaturedActive && (
+                      {isHotel && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleHotelAvailability(house)}
+                          style={{
+                            width: '100%',
+                            padding: '8px',
+                            borderRadius: '8px',
+                            border: house.isAvailable !== false ? '1px solid #86efac' : '1px solid #fecaca',
+                            background: house.isAvailable !== false ? '#f0fdf4' : '#fef2f2',
+                            color: house.isAvailable !== false ? '#15803d' : '#b91c1c',
+                            fontWeight: 'bold',
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {house.isAvailable !== false
+                            ? '🟢 Available (Click to Mark Full)'
+                            : '🔴 Full (Click to Reopen)'}
+                        </button>
+                      )}
+                      {ENABLE_ONLINE_PAYMENT && !isFeaturedActive && (
                         <button
                           type="button"
                           onClick={() => setBoostHouse(house)}
@@ -770,43 +936,188 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* TAB 4: Incoming Tokens */}
-      {activeTab === 'incoming-tokens' && (
+      {/* TAB 4: 🏨 ہوٹل / مالک کو موصول ہونے والی بکنگز (1-Click Call, WhatsApp, Confirm, Decline) */}
+      {activeTab === 'incoming-bookings' && (
         <div>
           <h3 style={{ marginBottom: '15px' }}>
-            Received Token &amp; Bayana Reservations ({incomingTokens.length})
+            🏨 Incoming Guest Bookings ({incomingBookings.length})
           </h3>
-          <div style={{ display: 'grid', gap: '14px' }}>
-            {incomingTokens.map((b) => (
-              <div
-                key={b._id}
-                className="house-card"
-                style={{ padding: '16px', borderLeft: '4px solid #16a34a' }}
-              >
-                <h4 style={{ margin: 0, overflowWrap: 'anywhere' }}>{b.house?.title}</h4>
-                <p
-                  style={{
-                    fontSize: '13px',
-                    color: '#475569',
-                    margin: '6px 0',
-                    overflowWrap: 'anywhere',
-                    lineHeight: '1.5',
-                  }}
-                >
-                  Client: <b>{b.tenant?.name}</b> ({b.tenant?.phone}) | TID:{' '}
-                  <b>{b.transactionId}</b>
-                </p>
-                <div style={{ fontSize: '13px', color: '#16a34a', fontWeight: 'bold', marginTop: '6px' }}>
-                  Owner Payout: PKR {b.landlordAmount?.toLocaleString()}
-                </div>
-              </div>
-            ))}
-          </div>
+
+          {incomingBookings.length === 0 ? (
+            <div className="house-card" style={{ padding: '30px', textAlign: 'center', color: '#64748b' }}>
+              No guest booking requests yet.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: '14px' }}>
+              {incomingBookings.map((b) => {
+                const gName = b.guestName || b.tenant?.name || 'Guest';
+                const gPhone = b.guestPhone || b.tenant?.phone || '';
+                const waUrl = gPhone
+                  ? `https://wa.me/${formatWa(gPhone)}?text=${encodeURIComponent(
+                      `Assalam-o-Alaikum ${gName}! We received your booking request for "${b.house?.title}" (${new Date(b.checkIn).toLocaleDateString()} to ${new Date(b.checkOut).toLocaleDateString()}) on HouseRent PK.`
+                    )}`
+                  : '';
+
+                return (
+                  <div
+                    key={b._id}
+                    className="house-card"
+                    style={{
+                      padding: '18px',
+                      borderLeft:
+                        b.status === 'confirmed'
+                          ? '5px solid #16a34a'
+                          : b.status === 'declined'
+                          ? '5px solid #dc2626'
+                          : '5px solid #2563eb',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
+                      <div>
+                        <h4 style={{ margin: '0 0 4px', fontSize: '17px', color: '#0f172a', overflowWrap: 'anywhere' }}>
+                          {b.house?.title || 'Room / Property'}
+                        </h4>
+                        <div style={{ fontSize: '13.5px', color: '#334155', marginBottom: '4px' }}>
+                          👤 Guest: <b>{gName}</b> {gPhone && <>• 📞 <b>{gPhone}</b></>}
+                        </div>
+                        <div style={{ fontSize: '13px', color: '#475569' }}>
+                          📅 <b>{new Date(b.checkIn).toLocaleDateString()}</b> → <b>{new Date(b.checkOut).toLocaleDateString()}</b>{' '}
+                          ({b.durationCount || 1} {b.rentType === 'daily' ? 'Night(s)' : b.rentType}) • {b.roomsCount || 1} Room(s) • {b.guestsCount || 1} Guest(s)
+                        </div>
+                        {b.note && (
+                          <div style={{ fontSize: '12.5px', color: '#475569', background: '#f8fafc', padding: '6px 10px', borderRadius: '6px', marginTop: '6px', border: '1px solid #e2e8f0' }}>
+                            📝 Note: &ldquo;{b.note}&rdquo;
+                          </div>
+                        )}
+                        <div style={{ fontSize: '13.5px', color: '#16a34a', fontWeight: 'bold', marginTop: '6px' }}>
+                          💰 Pay at Property: PKR {(b.totalAmount || b.landlordAmount || 0).toLocaleString()}
+                        </div>
+                      </div>
+
+                      <span
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: '999px',
+                          fontSize: '11px',
+                          fontWeight: 'bold',
+                          textTransform: 'uppercase',
+                          background:
+                            b.status === 'confirmed'
+                              ? '#dcfce7'
+                              : b.status === 'declined'
+                              ? '#fee2e2'
+                              : '#eff6ff',
+                          color:
+                            b.status === 'confirmed'
+                              ? '#15803d'
+                              : b.status === 'declined'
+                              ? '#b91c1c'
+                              : '#1d4ed8',
+                        }}
+                      >
+                        {b.status === 'pending_hotel' ? 'NEW REQUEST' : b.status?.replace('_', ' ')}
+                      </span>
+                    </div>
+
+                    {/* 1-Click Call, WhatsApp, Confirm, Decline */}
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
+                      {gPhone && (
+                        <a
+                          href={`tel:${gPhone}`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '8px 14px',
+                            borderRadius: '8px',
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                            border: '1px solid #bfdbfe',
+                            fontWeight: 'bold',
+                            fontSize: '13px',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          <Phone size={14} /> Call Guest
+                        </a>
+                      )}
+
+                      {waUrl && (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '8px 14px',
+                            borderRadius: '8px',
+                            background: '#16a34a',
+                            color: '#fff',
+                            fontWeight: 'bold',
+                            fontSize: '13px',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          <MessageCircle size={14} /> WhatsApp Guest
+                        </a>
+                      )}
+
+                      {b.status === 'pending_hotel' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleBookingRespond(b._id, 'confirmed')}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              padding: '8px 14px',
+                              borderRadius: '8px',
+                              border: 'none',
+                              background: '#0f172a',
+                              color: '#fff',
+                              fontWeight: 'bold',
+                              fontSize: '13px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <CheckCircle size={14} color="#4ade80" /> Confirm Booking
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleBookingRespond(b._id, 'declined')}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              padding: '8px 14px',
+                              borderRadius: '8px',
+                              border: '1px solid #fecaca',
+                              background: '#fee2e2',
+                              color: '#dc2626',
+                              fontWeight: 'bold',
+                              fontSize: '13px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <XCircle size={14} /> Decline
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
       {/* House Boost Payment Modal */}
-      {boostHouse && (
+      {ENABLE_ONLINE_PAYMENT && boostHouse && (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.75)', zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '15px' }}>
           <div style={{ background: '#fff', padding: '24px', borderRadius: '14px', maxWidth: '470px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309' }}>
@@ -815,10 +1126,6 @@ const Dashboard = () => {
             <p style={{ fontSize: '13px', color: '#475569', marginBottom: '14px' }}>
               Property: <b>{boostHouse.title}</b> ({boostHouse.city})
             </p>
-
-            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#334155', display: 'block', marginBottom: '6px' }}>
-              Select Boost Package:
-            </label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '14px' }}>
               {[7, 15, 30].map((d) => (
                 <button
@@ -840,7 +1147,6 @@ const Dashboard = () => {
                 </button>
               ))}
             </div>
-
             <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
               {['JazzCash', 'EasyPaisa'].map((m) => (
                 <button
@@ -861,7 +1167,6 @@ const Dashboard = () => {
                 </button>
               ))}
             </div>
-
             <div style={{ background: '#eff6ff', padding: '12px', borderRadius: '10px', marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#1d4ed8' }}>
@@ -886,7 +1191,6 @@ const Dashboard = () => {
                 {copiedBoost ? 'Copied!' : 'Copy'}
               </button>
             </div>
-
             <form onSubmit={handleBoostSubmit}>
               <input
                 type="text"
@@ -908,7 +1212,7 @@ const Dashboard = () => {
           </div>
         </div>
       )}
-    </div>
+  </div>
   );
 };
 

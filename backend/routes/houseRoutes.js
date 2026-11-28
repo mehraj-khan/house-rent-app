@@ -8,6 +8,7 @@ import {
   getMyHouses,
   updateHouse,
   requestFreeVisit,
+  updateHouseAvailability,
 } from '../controllers/houseController.js';
 import { protect, rateLimiter } from '../middleware/authMiddleware.js';
 
@@ -27,5 +28,7 @@ router.post('/add', protect, addHouse);
 router.post('/:id/request-visit', visitLimiter, requestFreeVisit);
 router.put('/:id', protect, updateHouse);
 router.delete('/:id', protect, deleteHouse);
+router.put('/:id/availability', protect, updateHouseAvailability);
+
 
 export default router;

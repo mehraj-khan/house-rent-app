@@ -9,7 +9,6 @@ const escapeHtml = (str = '') =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-// مشترکہ ٹرانسپورٹر (Gmail Auth)
 const createTransporter = () => {
   return nodemailer.createTransport({
     service: 'gmail',
@@ -20,9 +19,7 @@ const createTransporter = () => {
   });
 };
 
-// ========================================================
-// 1. 📩 6 ہندسوں کا OTP کوڈ بھیجنے کا نیا فنکشن (Registration OTP)
-// ========================================================
+// 1. 6 ہندسوں کا OTP کوڈ بھیجنے کا فنکشن
 export const sendOTPEmail = async (toEmail, otpCode) => {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS || !toEmail) {
     throw new Error('Email credentials (EMAIL_USER / EMAIL_PASS) missing in environment variables.');
@@ -65,9 +62,7 @@ export const sendOTPEmail = async (toEmail, otpCode) => {
   }
 };
 
-// ========================================================
-// 2. 💬 نیا میسج آنے پر ای میل بھیجنے کا فنکشن (آپ کا پرانا فنکشن)
-// ========================================================
+// 2. نیا میسج آنے پر ای میل بھیجنے کا فنکشن
 export const sendNewMessageEmail = async ({
   toEmail,
   toName,
@@ -107,13 +102,79 @@ export const sendNewMessageEmail = async ({
               Reply Now →
             </a>
           </div>
-          <div style="background: #f8fafc; padding: 12px 22px; font-size: 12px; color: #64748b;">
-            Tip: Always pay via Official Escrow for 100% safety.
-          </div>
         </div>
       `,
     });
   } catch (err) {
     console.error('Email send failed:', err.message);
+  }
+};
+
+// 3. 🏨 نیا ہوٹل/گھر بکنگ آنے پر مالک کو فوری کال اور واٹس ایپ لنک کے ساتھ Email بھیجنا
+export const sendNewBookingEmail = async ({
+  toEmail,
+  toName,
+  houseTitle,
+  guestName,
+  guestPhone,
+  checkIn,
+  checkOut,
+  durationCount,
+  rentType,
+  guestsCount,
+  roomsCount,
+  totalAmount,
+  note,
+}) => {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS || !toEmail) {
+    return;
+  }
+
+  try {
+    const transporter = createTransporter();
+    const siteUrl = process.env.CLIENT_URL || 'https://house-rent-web-uvz7.vercel.app';
+
+    let waDigits = String(guestPhone || '').replace(/[^0-9]/g, '');
+    if (waDigits.startsWith('0')) waDigits = '92' + waDigits.substring(1);
+    const waUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(
+      `Assalam-o-Alaikum ${guestName}! We received your booking request for "${houseTitle}" on HouseRent PK.`
+    )}`;
+
+    await transporter.sendMail({
+      from: `"HouseRent PK Bookings" <${process.env.EMAIL_USER}>`,
+      to: toEmail,
+      subject: `🏨 New Booking Request: ${houseTitle} - HouseRent PK`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 540px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
+          <div style="background: #0f172a; color: #ffffff; padding: 18px 22px;">
+            <h2 style="margin: 0; font-size: 18px;">🏨 New Direct Booking Request!</h2>
+          </div>
+          <div style="padding: 22px; color: #334155;">
+            <p style="margin-top: 0;">Assalam-o-Alaikum <b>${escapeHtml(toName || 'Partner')}</b>,</p>
+            <p>A guest wants to book <b>${escapeHtml(houseTitle)}</b>:</p>
+
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px; margin: 14px 0; line-height: 1.7; font-size: 14px;">
+              <div>👤 <b>Guest Name:</b> ${escapeHtml(guestName)}</div>
+              <div>📞 <b>Phone / WhatsApp:</b> ${escapeHtml(guestPhone)}</div>
+              <div>📅 <b>Check-in:</b> ${escapeHtml(checkIn)} → <b>Check-out:</b> ${escapeHtml(checkOut)}</div>
+              <div>🛏️ <b>Stay:</b> ${escapeHtml(durationCount)} ${escapeHtml(rentType)} • ${escapeHtml(roomsCount)} Room(s) • ${escapeHtml(guestsCount)} Guest(s)</div>
+              <div>💰 <b>Est. Payable at Property:</b> PKR ${Number(totalAmount || 0).toLocaleString()}</div>
+              ${note ? `<div>📝 <b>Note:</b> ${escapeHtml(note)}</div>` : ''}
+            </div>
+
+            <div style="margin-top: 18px;">
+              <a href="${waUrl}" style="display: inline-block; background: #16a34a; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; margin-right: 8px;">
+                💬 WhatsApp Guest
+              </a>
+              <a href="${siteUrl}/dashboard" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-weight: bold;">
+                Open Dashboard →
+              </a>
+            </div>
+          </div>
+        </div>
+      `,
+    });
+  } catch (err) {
+    console.error('Booking email failed:', err.message);
   }
 };

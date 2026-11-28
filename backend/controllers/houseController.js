@@ -56,7 +56,7 @@ const getCachedCityStats = async () => {
 
   const [cityBedroomStats, cityOnlyStats] = await Promise.all([
     House.aggregate([
-      { $match: { rentPrice: { $gt: 0 }, purpose: { $ne: 'sale' } } },
+      { $match: { rentPrice: { $gt: 0 }, purpose: { $ne: 'sale' }, propertyType: { $ne: 'hotel' } } },
       {
         $group: {
           _id: { city: { $toLower: '$city' }, bedrooms: '$bedrooms' },
@@ -66,7 +66,7 @@ const getCachedCityStats = async () => {
       },
     ]),
     House.aggregate([
-      { $match: { rentPrice: { $gt: 0 }, purpose: { $ne: 'sale' } } },
+      { $match: { rentPrice: { $gt: 0 }, purpose: { $ne: 'sale' }, propertyType: { $ne: 'hotel' } } },
       {
         $group: {
           _id: { $toLower: '$city' },
@@ -85,7 +85,7 @@ const getCachedCityStats = async () => {
   return marketStatsCache;
 };
 
-// 1. نیا گھر یا پراپرٹی شامل کرنا
+// 1. نیا گھر، ہوٹل یا پراپرٹی شامل کرنا
 export const addHouse = async (req, res) => {
   try {
     const {
@@ -97,14 +97,19 @@ export const addHouse = async (req, res) => {
       city, address, bedrooms, bathrooms, images, owner,
       isShared, totalBeds, pricePerPerson, sharedGender,
       utilities, nearLandmark,
+      totalRooms, isAvailable, blockedDates,
     } = req.body;
 
     const finalPurpose = purpose === 'sale' ? 'sale' : 'rent';
+    const finalPropertyType = propertyType || 'house';
     const numericRent = finalPurpose === 'sale' ? 0 : Number(rentPrice) || 0;
     const numericSale = finalPurpose === 'sale' ? Number(salePrice) || 0 : 0;
-    const numericBeds = finalPurpose === 'rent' && isShared ? Math.max(Number(totalBeds) || 2, 1) : 1;
+    const numericBeds =
+      finalPurpose === 'rent' && finalPropertyType !== 'hotel' && isShared
+        ? Math.max(Number(totalBeds) || 2, 1)
+        : 1;
     const calculatedPerPerson =
-      finalPurpose === 'rent' && isShared
+      finalPurpose === 'rent' && finalPropertyType !== 'hotel' && isShared
         ? Number(pricePerPerson) || (numericRent > 0 ? Math.round(numericRent / numericBeds) : 0)
         : 0;
 
@@ -132,13 +137,18 @@ export const addHouse = async (req, res) => {
 
     const newHouse = await House.create({
       purpose: finalPurpose,
-      propertyType: propertyType || 'house',
+      propertyType: finalPropertyType,
       title,
       description,
       rentPrice: numericRent,
       pricePerDay: finalPurpose === 'sale' ? 0 : Number(pricePerDay) || 0,
       pricePerYear: finalPurpose === 'sale' ? 0 : Number(pricePerYear) || 0,
-      availableFor: finalPurpose === 'sale' ? [] : availableFor || ['monthly'],
+      availableFor:
+        finalPurpose === 'sale'
+          ? []
+          : finalPropertyType === 'hotel'
+          ? ['daily']
+          : availableFor || ['monthly'],
       salePrice: numericSale,
       areaSize: areaSize || '',
       areaUnit: areaUnit || 'Marla',
@@ -155,7 +165,10 @@ export const addHouse = async (req, res) => {
       bathrooms: Number(bathrooms) || 0,
       images,
       owner: ownerId,
-      isShared: finalPurpose === 'rent' ? Boolean(isShared) : false,
+      isAvailable: isAvailable !== undefined ? Boolean(isAvailable) : true,
+      totalRooms: Number(totalRooms) || 1,
+      blockedDates: Array.isArray(blockedDates) ? blockedDates : [],
+      isShared: finalPurpose === 'rent' && finalPropertyType !== 'hotel' ? Boolean(isShared) : false,
       totalBeds: numericBeds,
       pricePerPerson: calculatedPerPerson,
       sharedGender: sharedGender || 'any',
@@ -173,7 +186,7 @@ export const addHouse = async (req, res) => {
           : newHouse.rentPrice;
 
       const escapedCity = (city || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (escapedCity && effectivePrice > 0 && finalPurpose === 'rent') {
+      if (escapedCity && effectivePrice > 0 && finalPurpose === 'rent' && finalPropertyType !== 'hotel') {
         const waitingUsers = await Requirement.find({
           user: { $ne: ownerId },
           type: 'need_room',
@@ -201,6 +214,8 @@ export const addHouse = async (req, res) => {
       message:
         finalPurpose === 'sale'
           ? 'Property sale ke liye list ho gayi hai! 🏷️'
+          : finalPropertyType === 'hotel'
+          ? 'Hotel room kamyabi se list ho gaya hai! 🏨'
           : 'Ghar kamyabi se list ho gaya hai! 🏠',
       house: newHouse,
     });
@@ -209,7 +224,7 @@ export const addHouse = async (req, res) => {
   }
 };
 
-// 2. تمام پراپرٹیز کی لسٹ (Fast Pagination + Cached Stats + Smart Sort)
+// 2. تمام پراپرٹیز کی لسٹ (Rent، Hotels اور Buy بالکل الگ الگ!)
 export const getAllHouses = async (req, res) => {
   try {
     const {
@@ -227,11 +242,18 @@ export const getAllHouses = async (req, res) => {
       if (propertyType && propertyType !== 'all') {
         query.propertyType = propertyType;
       }
+    } else if (purpose === 'hotel') {
+      andConditions.push({
+        purpose: { $ne: 'sale' },
+        propertyType: 'hotel',
+      });
     } else if (purpose === 'all') {
       // Admin کے لیے تمام پراپرٹیز
     } else {
+      // عام کرایہ کے گھر (ہوٹلز اس میں مکس نہیں ہوں گے)
       andConditions.push({
         $or: [{ purpose: 'rent' }, { purpose: { $exists: false } }],
+        propertyType: { $ne: 'hotel' },
       });
       if (rentType && rentType !== 'all') query.availableFor = rentType;
       if (suitableFor && suitableFor !== 'all') query.suitableFor = { $in: [suitableFor, 'both'] };
@@ -263,7 +285,7 @@ export const getAllHouses = async (req, res) => {
       const limitPrice = Number(maxPrice);
       if (purpose === 'sale') {
         query.salePrice = { $lte: limitPrice, $gt: 0 };
-      } else if (rentType === 'daily') {
+      } else if (purpose === 'hotel' || rentType === 'daily') {
         query.pricePerDay = { $lte: limitPrice, $gt: 0 };
       } else if (isShared === 'true') {
         andConditions.push({
@@ -302,7 +324,7 @@ export const getAllHouses = async (req, res) => {
         h.isFeatured && h.featuredUntil && new Date(h.featuredUntil).getTime() > nowMs
       );
 
-      if (h.purpose === 'sale') {
+      if (h.purpose === 'sale' || h.propertyType === 'hotel') {
         return {
           ...h,
           isFeaturedActive,
@@ -341,18 +363,18 @@ export const getHouseById = async (req, res) => {
       req.params.id,
       { $inc: { views: 1 } },
       { new: true }
-    ).populate('owner', 'name phone email isVerified')
-
+    ).populate('owner', 'name phone email isVerified');
 
     if (!house) return res.status(404).json({ message: 'Property nahi mili!' });
 
     let marketStats = { avgRent: 0, sampleCount: 0, percentDiff: 0, verdict: 'new' };
 
-    if (house.purpose !== 'sale' && house.rentPrice > 0 && house.city) {
+    if (house.purpose !== 'sale' && house.propertyType !== 'hotel' && house.rentPrice > 0 && house.city) {
       const escapedCity = house.city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       let similar = await House.find({
         _id: { $ne: house._id },
         purpose: { $ne: 'sale' },
+        propertyType: { $ne: 'hotel' },
         city: { $regex: `^${escapedCity}$`, $options: 'i' },
         bedrooms: house.bedrooms,
         rentPrice: { $gt: 0 },
@@ -362,6 +384,7 @@ export const getHouseById = async (req, res) => {
         similar = await House.find({
           _id: { $ne: house._id },
           purpose: { $ne: 'sale' },
+          propertyType: { $ne: 'hotel' },
           city: { $regex: `^${escapedCity}$`, $options: 'i' },
           rentPrice: { $gt: 0 },
         }).select('rentPrice');
@@ -386,7 +409,7 @@ export const getHouseById = async (req, res) => {
   }
 };
 
-// 4. ملتی جلتی پراپرٹیز
+// 4. ملتی جلتی پراپرٹیز (ہوٹل پر صرف ہوٹلز، گھر پر گھر، سیل پر سیل)
 export const getSimilarHouses = async (req, res) => {
   try {
     const current = await House.findById(req.params.id).lean();
@@ -395,7 +418,9 @@ export const getSimilarHouses = async (req, res) => {
     const purposeFilter =
       current.purpose === 'sale'
         ? { purpose: 'sale' }
-        : { $or: [{ purpose: 'rent' }, { purpose: { $exists: false } }] };
+        : current.propertyType === 'hotel'
+        ? { purpose: { $ne: 'sale' }, propertyType: 'hotel' }
+        : { $or: [{ purpose: 'rent' }, { purpose: { $exists: false } }], propertyType: { $ne: 'hotel' } };
 
     const escapedCity = (current.city || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -404,6 +429,7 @@ export const getSimilarHouses = async (req, res) => {
       ...purposeFilter,
       ...(escapedCity ? { city: { $regex: escapedCity, $options: 'i' } } : {}),
     })
+      .populate('owner', 'name phone isVerified')
       .sort({ isFeatured: -1, qualityScore: -1, createdAt: -1 })
       .limit(4)
       .lean();
@@ -414,6 +440,7 @@ export const getSimilarHouses = async (req, res) => {
         _id: { $nin: existingIds },
         ...purposeFilter,
       })
+        .populate('owner', 'name phone isVerified')
         .sort({ isFeatured: -1, qualityScore: -1, createdAt: -1 })
         .limit(4 - similar.length)
         .lean();
@@ -426,7 +453,7 @@ export const getSimilarHouses = async (req, res) => {
   }
 };
 
-// 5. مکان ڈیلیٹ کرنا (صرف اصل مالک یا Admin)
+// 5. مکان ڈیلیٹ کرنا
 export const deleteHouse = async (req, res) => {
   try {
     const house = await House.findById(req.params.id);
@@ -457,7 +484,7 @@ export const getMyHouses = async (req, res) => {
   }
 };
 
-// 7. مکان اپڈیٹ کرنا (صرف اصل مالک یا Admin)
+// 7. مکان اپڈیٹ کرنا
 export const updateHouse = async (req, res) => {
   try {
     const {
@@ -469,6 +496,7 @@ export const updateHouse = async (req, res) => {
       city, address, bedrooms, bathrooms, images,
       isShared, totalBeds, pricePerPerson, sharedGender,
       utilities, nearLandmark,
+      totalRooms, isAvailable, blockedDates,
     } = req.body;
 
     const house = await House.findById(req.params.id);
@@ -541,6 +569,9 @@ export const updateHouse = async (req, res) => {
         bedrooms: bedrooms !== undefined ? Number(bedrooms) || 0 : house.bedrooms,
         bathrooms: bathrooms !== undefined ? Number(bathrooms) || 0 : house.bathrooms,
         images: finalImages,
+        isAvailable: isAvailable !== undefined ? Boolean(isAvailable) : house.isAvailable,
+        totalRooms: totalRooms !== undefined ? Number(totalRooms) || 1 : house.totalRooms,
+        blockedDates: Array.isArray(blockedDates) ? blockedDates : house.blockedDates,
         isShared: updatedShared,
         totalBeds: updatedBeds,
         pricePerPerson: updatedPerPerson,
@@ -558,7 +589,7 @@ export const updateHouse = async (req, res) => {
   }
 };
 
-// 8. مفت وزٹ کی درخواست (بغیر کسی پیشگی پیمنٹ کے)
+// 8. مفت وزٹ کی درخواست
 export const requestFreeVisit = async (req, res) => {
   try {
     const { name, phone, visitDate, visitTime, note } = req.body;
@@ -588,6 +619,34 @@ export const requestFreeVisit = async (req, res) => {
     res.status(200).json({
       message: 'Visit request sent to owner! They will contact you shortly. 📅✅',
       ownerPhone: house.owner?.phone || '',
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// 9. ہوٹل کمرے کا اسٹیٹس (Available / Occupied) اور بلاک تاریخیں اپڈیٹ کرنا
+export const updateHouseAvailability = async (req, res) => {
+  try {
+    const { isAvailable, blockedDates } = req.body;
+    const house = await House.findById(req.params.id);
+    if (!house) return res.status(404).json({ message: 'Property not found!' });
+
+    const houseOwnerId = house.owner ? house.owner.toString() : null;
+    const requesterId = req.user?._id?.toString();
+    const isAdminUser = req.user?.role === 'admin';
+
+    if (!isAdminUser && (!houseOwnerId || houseOwnerId !== requesterId)) {
+      return res.status(403).json({ message: 'Not authorized!' });
+    }
+
+    if (isAvailable !== undefined) house.isAvailable = Boolean(isAvailable);
+    if (Array.isArray(blockedDates)) house.blockedDates = blockedDates;
+
+    await house.save();
+    res.status(200).json({
+      message: house.isAvailable ? 'Marked as Available! 🟢' : 'Marked as Occupied / Full! 🔴',
+      house,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
