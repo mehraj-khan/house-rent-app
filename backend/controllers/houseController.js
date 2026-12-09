@@ -1,6 +1,8 @@
 import House from '../models/House.js';
 import Requirement from '../models/Requirement.js';
 import Notification from '../models/Notification.js';
+import jwt from 'jsonwebtoken';
+import Report from '../models/Report.js';
 
 // 1. مارکیٹ ریٹ موازنہ نکالنے والا فنکشن
 const computeMarketStats = (price, avgPrice, sampleCount) => {
@@ -231,6 +233,7 @@ export const getAllHouses = async (req, res) => {
       city, search, purpose, propertyType,
       maxPrice, rentType, bedrooms, suitableFor,
       isShared, sharedGender, separateMeter, solarOrUps, suiGas, wifi,
+      sort = 'recommended',
       page = 1, limit = 12,
     } = req.query;
 
@@ -249,12 +252,13 @@ export const getAllHouses = async (req, res) => {
       });
     } else if (purpose === 'all') {
       // Admin کے لیے تمام پراپرٹیز
-    } else {
-      // عام کرایہ کے گھر (ہوٹلز اس میں مکس نہیں ہوں گے)
+} else {
+      // عام کرایہ کے گھر اور دکانیں (ہوٹلز اس میں مکس نہیں ہوں گے)
       andConditions.push({
         $or: [{ purpose: 'rent' }, { purpose: { $exists: false } }],
         propertyType: { $ne: 'hotel' },
       });
+      if (propertyType && propertyType !== 'all') query.propertyType = propertyType;
       if (rentType && rentType !== 'all') query.availableFor = rentType;
       if (suitableFor && suitableFor !== 'all') query.suitableFor = { $in: [suitableFor, 'both'] };
       if (isShared === 'true') query.isShared = true;
@@ -262,7 +266,7 @@ export const getAllHouses = async (req, res) => {
         query.sharedGender = { $in: [sharedGender, 'any'] };
       }
     }
-
+    
     const keyword = search || city;
     if (keyword && keyword.trim() !== '') {
       andConditions.push({
@@ -306,11 +310,24 @@ export const getAllHouses = async (req, res) => {
     const pageNum = Math.max(Number(page) || 1, 1);
     const limitNum = purpose === 'all' ? 100 : Math.min(Math.max(Number(limit) || 12, 1), 50);
 
+    const priceField =
+      purpose === 'sale'
+        ? 'salePrice'
+        : purpose === 'hotel' || rentType === 'daily'
+        ? 'pricePerDay'
+        : 'rentPrice';
+
+    let sortObj = { isFeatured: -1, qualityScore: -1, createdAt: -1 };
+    if (sort === 'newest') sortObj = { createdAt: -1 };
+    else if (sort === 'price_asc') sortObj = { [priceField]: 1, createdAt: -1 };
+    else if (sort === 'price_desc') sortObj = { [priceField]: -1, createdAt: -1 };
+    else if (sort === 'rating') sortObj = { averageRating: -1, totalReviews: -1, createdAt: -1 };
+
     const [houses, totalCount, stats] = await Promise.all([
       House.find(query)
         .select('-description')
         .populate('owner', 'name phone isVerified')
-        .sort({ isFeatured: -1, qualityScore: -1, createdAt: -1 })
+        .sort(sortObj)
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum)
         .lean(),
@@ -430,7 +447,7 @@ export const getSimilarHouses = async (req, res) => {
       ...(escapedCity ? { city: { $regex: escapedCity, $options: 'i' } } : {}),
     })
       .populate('owner', 'name phone isVerified')
-      .sort({ isFeatured: -1, qualityScore: -1, createdAt: -1 })
+      .sort(sortObj)
       .limit(4)
       .lean();
 
@@ -441,7 +458,7 @@ export const getSimilarHouses = async (req, res) => {
         ...purposeFilter,
       })
         .populate('owner', 'name phone isVerified')
-        .sort({ isFeatured: -1, qualityScore: -1, createdAt: -1 })
+        .sort(sortObj)
         .limit(4 - similar.length)
         .lean();
       similar = [...similar, ...fallback];
@@ -647,6 +664,87 @@ export const updateHouseAvailability = async (req, res) => {
     res.status(200).json({
       message: house.isAvailable ? 'Marked as Available! 🟢' : 'Marked as Occupied / Full! 🔴',
       house,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// 10. 🚩 جعلی یا بِک چکے اشتہار کی رپورٹ درج کرنا
+export const reportHouse = async (req, res) => {
+  try {
+    const { reason, details, reporterName, reporterPhone } = req.body;
+    if (!reason) {
+      return res.status(400).json({ message: 'Please select a reason for reporting!' });
+    }
+
+    const house = await House.findById(req.params.id).select('title');
+    if (!house) {
+      return res.status(404).json({ message: 'Property not found!' });
+    }
+
+    let verifiedUserId = null;
+    try {
+      const token = req.headers.authorization?.split(' ')[1];
+      if (token && token !== 'null' && token !== 'undefined') {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        verifiedUserId = decoded.id;
+      }
+    } catch {
+      // مہمان یوزر بھی رپورٹ کر سکتا ہے
+    }
+
+    await Report.create({
+      house: req.params.id,
+      reportedBy: verifiedUserId,
+      reporterName: reporterName || 'Guest User',
+      reporterPhone: reporterPhone || '',
+      reason,
+      details: details || '',
+      status: 'pending',
+    });
+
+    res.status(201).json({
+      message: 'Report submitted! Admin will review this listing shortly. 🚩',
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// 11. 🛡️ ایڈمن کے لیے تمام رپورٹس لانا
+export const getAllReports = async (req, res) => {
+  try {
+    const reports = await Report.find()
+      .populate('house', 'title city address purpose propertyType rentPrice pricePerDay salePrice images')
+      .populate('reportedBy', 'name email phone')
+      .sort({ createdAt: -1 });
+    res.status(200).json(reports);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// 12. 🛡️ ایڈمن کا رپورٹ حل کرنا (یا جعلی لسٹنگ ڈیلیٹ کرنا)
+export const updateReportStatus = async (req, res) => {
+  try {
+    const { status, deleteListing } = req.body;
+    const report = await Report.findById(req.params.reportId);
+    if (!report) return res.status(404).json({ message: 'Report not found!' });
+
+    if (deleteListing && report.house) {
+      await House.findByIdAndDelete(report.house);
+      report.status = 'resolved';
+    } else if (status) {
+      report.status = status;
+    }
+
+    await report.save();
+    res.status(200).json({
+      message: deleteListing
+        ? 'Fake listing deleted and report resolved! 🗑️'
+        : `Report marked as ${report.status}!`,
+      report,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

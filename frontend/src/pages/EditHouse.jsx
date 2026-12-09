@@ -179,9 +179,13 @@ const EditHouse = () => {
 
   const isSale = houseData.purpose === 'sale';
   const isHotel = !isSale && houseData.propertyType === 'hotel';
+  const isShop = houseData.propertyType === 'shop';
+  const isPlot = houseData.propertyType === 'plot';
   const activeTab = isSale ? 'sale' : isHotel ? 'hotel' : 'rent';
   const isPlotOrCommercial =
-    houseData.propertyType === 'plot' || houseData.propertyType === 'commercial';
+    houseData.propertyType === 'plot' ||
+    houseData.propertyType === 'commercial' ||
+    houseData.propertyType === 'shop';
 
   const handleTabSwitch = (tab) => {
     if (tab === 'hotel') {
@@ -207,7 +211,10 @@ const EditHouse = () => {
       setHouseData((prev) => ({
         ...prev,
         purpose: 'rent',
-        propertyType: prev.propertyType === 'hotel' ? 'house' : prev.propertyType,
+        propertyType:
+          prev.propertyType === 'hotel' || prev.propertyType === 'plot'
+            ? 'house'
+            : prev.propertyType,
         availableFor:
           prev.propertyType === 'hotel' || !prev.availableFor?.length
             ? ['monthly']
@@ -371,6 +378,7 @@ const EditHouse = () => {
   const splitRentPerPerson =
     !isSale &&
     !isHotel &&
+    !isPlotOrCommercial &&
     houseData.isShared &&
     Number(houseData.rentPrice) > 0 &&
     Number(houseData.totalBeds) > 0
@@ -388,6 +396,10 @@ const EditHouse = () => {
       alert('Please enter a valid Per Night Room Rate!');
       return;
     }
+    if (activeTab === 'rent' && houseData.availableFor.length === 0) {
+      alert('Please select at least one Rental Rate option (Monthly / Daily / Yearly).');
+      return;
+    }
     setLoading(true);
 
     try {
@@ -402,9 +414,13 @@ const EditHouse = () => {
         pricePerYear: isSale || isHotel ? 0 : Number(houseData.pricePerYear) || 0,
         availableFor: isSale ? [] : isHotel ? ['daily'] : houseData.availableFor,
         salePrice: isSale ? Number(houseData.salePrice) || 0 : 0,
-        bedrooms: isPlotOrCommercial ? Number(houseData.bedrooms) || 0 : Number(houseData.bedrooms) || 1,
-        bathrooms: isPlotOrCommercial ? Number(houseData.bathrooms) || 0 : Number(houseData.bathrooms) || 1,
-        totalBeds: !isSale && !isHotel && houseData.isShared ? Number(houseData.totalBeds) || 2 : 1,
+        bedrooms: isPlotOrCommercial ? 0 : Number(houseData.bedrooms) || 1,
+        bathrooms: isPlotOrCommercial ? 0 : Number(houseData.bathrooms) || 1,
+        isShared: !isSale && !isHotel && !isPlotOrCommercial ? Boolean(houseData.isShared) : false,
+        totalBeds:
+          !isSale && !isHotel && !isPlotOrCommercial && houseData.isShared
+            ? Number(houseData.totalBeds) || 2
+            : 1,
         pricePerPerson: splitRentPerPerson,
         totalRooms: isHotel ? Math.max(1, Number(houseData.totalRooms) || 1) : 1,
         isAvailable: isHotel ? Boolean(houseData.isAvailable) : true,
@@ -435,13 +451,87 @@ const EditHouse = () => {
   }
 
   return (
-    <div className="container" style={{ maxWidth: '680px', marginTop: '24px', marginBottom: '75px' }}>
+    <div className="eh-wrapper">
       <style>{`
-        .eh-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-        .eh-cal-day { height: 36px; border-radius: 8px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-        .eh-tabs-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; background: #f1f5f9; padding: 6px; border-radius: 12px; border: 1px solid #e2e8f0; }
-        @media (max-width: 520px) {
-          .eh-tabs-3 { grid-template-columns: 1fr; }
+        .eh-wrapper {
+          width: 100%;
+          max-width: 700px;
+          margin: 24px auto 80px;
+          padding: 0 16px;
+          box-sizing: border-box;
+        }
+        .eh-wrapper *, .eh-wrapper *::before, .eh-wrapper *::after {
+          box-sizing: border-box;
+        }
+        .eh-card {
+          padding: 26px;
+          border-radius: 16px;
+        }
+        .eh-input {
+          width: 100%;
+          padding: 10px 12px;
+          border-radius: 8px;
+          border: 1px solid #cbd5e1;
+          font-size: 15px;
+          background: #ffffff;
+          color: #0f172a;
+          outline: none;
+        }
+        .eh-input:focus {
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .eh-grid-2 {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+          margin-bottom: 12px;
+        }
+        .eh-cal-grid {
+          display: grid;
+          grid-template-columns: repeat(7, 1fr);
+          gap: 5px;
+        }
+        .eh-cal-day {
+          height: 36px;
+          border-radius: 8px;
+          font-size: 12.5px;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .eh-tabs-3 {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 8px;
+          margin-bottom: 16px;
+          background: #f1f5f9;
+          padding: 6px;
+          border-radius: 12px;
+          border: 1px solid #e2e8f0;
+        }
+        @keyframes eh-spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .eh-wrapper .spin {
+          animation: eh-spin 1s linear infinite;
+        }
+        @media (max-width: 540px) {
+          .eh-wrapper {
+            margin: 14px auto 76px;
+            padding: 0 12px;
+          }
+          .eh-card {
+            padding: 16px;
+          }
+          .eh-tabs-3 {
+            grid-template-columns: 1fr;
+          }
+          .eh-grid-2 {
+            grid-template-columns: 1fr;
+          }
         }
       `}</style>
 
@@ -462,12 +552,16 @@ const EditHouse = () => {
         <ArrowLeft size={18} /> {lang === 'en' ? 'Cancel & Go Back' : 'منسوخ کریں اور واپس جائیں'}
       </button>
 
-      <div className="house-card" style={{ padding: '24px' }}>
+      <div className="house-card eh-card">
         <h2 style={{ marginBottom: '16px', marginTop: 0 }}>
           {isHotel
             ? lang === 'en'
               ? 'Edit Hotel Room & Calendar 🏨'
               : 'ہوٹل کا کمرہ اور کیلنڈر تبدیل کریں 🏨'
+            : isShop
+            ? lang === 'en'
+              ? 'Edit Shop Details 🏪'
+              : 'دکان کی تفصیلات تبدیل کریں 🏪'
             : lang === 'en'
             ? 'Edit Property & Video ✏️'
             : 'پراپرٹی اور ویڈیو کی تفصیلات تبدیل کریں ✏️'}
@@ -493,7 +587,7 @@ const EditHouse = () => {
               color: activeTab === 'rent' ? '#fff' : '#475569',
             }}
           >
-            <Building2 size={15} /> Monthly Rent
+            <Building2 size={15} /> Rent Out
           </button>
 
           <button
@@ -550,8 +644,9 @@ const EditHouse = () => {
                 { key: 'house', label: '🏡 House' },
                 { key: 'flat', label: '🏢 Flat' },
                 { key: 'portion', label: '🚪 Portion' },
+                { key: 'shop', label: '🏪 Shop' },
                 ...(isSale ? [{ key: 'plot', label: '📐 Plot' }] : []),
-                { key: 'commercial', label: '🏪 Commercial' },
+                { key: 'commercial', label: '🏬 Commercial' },
               ].map((pt) => {
                 const active = houseData.propertyType === pt.key;
                 return (
@@ -593,34 +688,41 @@ const EditHouse = () => {
         )}
 
         <form onSubmit={handleUpdate}>
-          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>Title:</label>
+          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
+            Title:
+          </label>
           <input
             type="text"
             required
             value={houseData.title}
             onChange={(e) => setHouseData({ ...houseData, title: e.target.value })}
-            style={{ width: '100%', padding: '10px', margin: '4px 0 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+            className="eh-input"
+            style={{ marginBottom: '12px' }}
           />
 
           {!isHotel && (
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '12px' }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>Area Size:</label>
+            <div className="eh-grid-2">
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
+                  {isShop ? 'Shop Size:' : 'Area Size:'}
+                </label>
                 <input
                   type="text"
-                  placeholder="e.g. 5, 10, 1"
-                  required={isSale}
+                  placeholder={isShop ? 'e.g. 200, 10x15, 2' : 'e.g. 5, 10, 1'}
+                  required={isSale || isShop || isPlot}
                   value={houseData.areaSize}
                   onChange={(e) => setHouseData({ ...houseData, areaSize: e.target.value })}
-                  style={{ width: '100%', padding: '10px', marginTop: '4px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  className="eh-input"
                 />
               </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>Unit:</label>
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
+                  Unit:
+                </label>
                 <select
                   value={houseData.areaUnit}
                   onChange={(e) => setHouseData({ ...houseData, areaUnit: e.target.value })}
-                  style={{ width: '100%', padding: '10px', marginTop: '4px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', boxSizing: 'border-box' }}
+                  className="eh-input"
                 >
                   <option value="Marla">Marla</option>
                   <option value="Kanal">Kanal</option>
@@ -635,7 +737,7 @@ const EditHouse = () => {
           {isHotel ? (
             <>
               <div style={{ background: '#f5f3ff', padding: '15px', borderRadius: '10px', border: '1.5px solid #c4b5fd', marginBottom: '14px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', marginBottom: '12px' }}>
+                <div className="eh-grid-2">
                   <div>
                     <label style={{ fontSize: '12.5px', fontWeight: 'bold', color: '#5b21b6', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '5px' }}>
                       <Hotel size={15} /> Per Night Rate (PKR):
@@ -646,7 +748,8 @@ const EditHouse = () => {
                       min="300"
                       value={houseData.pricePerDay}
                       onChange={(e) => setHouseData({ ...houseData, pricePerDay: e.target.value })}
-                      style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #c4b5fd', boxSizing: 'border-box' }}
+                      className="eh-input"
+                      style={{ borderColor: '#c4b5fd' }}
                     />
                   </div>
                   <div>
@@ -660,12 +763,13 @@ const EditHouse = () => {
                       max="100"
                       value={houseData.totalRooms}
                       onChange={(e) => setHouseData({ ...houseData, totalRooms: e.target.value })}
-                      style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #c4b5fd', boxSizing: 'border-box' }}
+                      className="eh-input"
+                      style={{ borderColor: '#c4b5fd' }}
                     />
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => setHouseData((prev) => ({ ...prev, isAvailable: true }))}
@@ -703,7 +807,6 @@ const EditHouse = () => {
                 </div>
               </div>
 
-              {/* LIVE AVAILABILITY & BLOCKED DATES CALENDAR */}
               <div style={{ background: '#fff', padding: '15px', borderRadius: '10px', border: '1.5px solid #cbd5e1', marginBottom: '15px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
                   <div>
@@ -823,7 +926,7 @@ const EditHouse = () => {
             /* 2. SALE EDIT BOX */
             <div style={{ background: '#ecfdf5', padding: '15px', borderRadius: '10px', border: '1.5px solid #a7f3d0', marginBottom: '15px' }}>
               <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#065f46', display: 'block', marginBottom: '8px' }}>
-                🏷️ Sale Demand Price (PKR):
+                🏷️ {isShop ? 'Shop Demand Price (PKR):' : 'Sale Demand Price (PKR):'}
               </label>
               <input
                 type="number"
@@ -831,7 +934,8 @@ const EditHouse = () => {
                 min="10000"
                 value={houseData.salePrice}
                 onChange={(e) => setHouseData({ ...houseData, salePrice: e.target.value })}
-                style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #6ee7b7', marginBottom: '6px', boxSizing: 'border-box' }}
+                className="eh-input"
+                style={{ borderColor: '#6ee7b7', marginBottom: '6px' }}
               />
               {Number(houseData.salePrice) > 0 && (
                 <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#047857', marginBottom: '10px' }}>
@@ -846,7 +950,7 @@ const EditHouse = () => {
                 {[
                   { value: 'ready', label: '✅ Ready' },
                   { value: 'under_construction', label: '🏗️ Under Const.' },
-                  { value: 'file', label: '📄 Plot File' },
+                  { value: 'file', label: isShop ? '📄 Allotment' : '📄 Plot File' },
                 ].map((pos) => (
                   <button
                     key={pos.value}
@@ -895,20 +999,20 @@ const EditHouse = () => {
                 <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#1e40af', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
                   <Clock size={15} /> Availability Window:
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div className="eh-grid-2" style={{ marginBottom: 0 }}>
                   <input
                     type="date"
                     min={todayStr}
                     value={houseData.availableFrom}
                     onChange={(e) => setHouseData({ ...houseData, availableFrom: e.target.value })}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                    className="eh-input"
                   />
                   <input
                     type="date"
                     min={houseData.availableFrom || todayStr}
                     value={houseData.availableTo}
                     onChange={(e) => setHouseData({ ...houseData, availableTo: e.target.value })}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                    className="eh-input"
                   />
                 </div>
               </div>
@@ -916,10 +1020,10 @@ const EditHouse = () => {
               <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '15px' }}>
                 <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#1e293b', display: 'block', marginBottom: '8px' }}>
                   <Calendar size={15} style={{ verticalAlign: 'middle', marginInlineEnd: '4px' }} />
-                  Rental Rates:
+                  {isShop ? 'Shop Rental Rates:' : 'Rental Rates:'}
                 </label>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                  {['daily', 'monthly', 'yearly'].map((type) => (
+                  {['monthly', 'yearly', 'daily'].map((type) => (
                     <button
                       key={type}
                       type="button"
@@ -941,24 +1045,26 @@ const EditHouse = () => {
                   ))}
                 </div>
 
-                {houseData.availableFor.includes('daily') && (
-                  <input
-                    type="number"
-                    placeholder="Daily Rate (PKR/night)"
-                    required
-                    value={houseData.pricePerDay}
-                    onChange={(e) => setHouseData({ ...houseData, pricePerDay: e.target.value })}
-                    style={{ width: '100%', padding: '10px', marginBottom: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
-                  />
-                )}
                 {houseData.availableFor.includes('monthly') && (
                   <input
                     type="number"
-                    placeholder="Monthly Rent (PKR/month)"
+                    placeholder={isShop ? 'Monthly Shop Rent (PKR/month)' : 'Monthly Rent (PKR/month)'}
                     required
                     value={houseData.rentPrice}
                     onChange={(e) => setHouseData({ ...houseData, rentPrice: e.target.value })}
-                    style={{ width: '100%', padding: '10px', marginBottom: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                    className="eh-input"
+                    style={{ marginBottom: '8px' }}
+                  />
+                )}
+                {houseData.availableFor.includes('daily') && (
+                  <input
+                    type="number"
+                    placeholder="Daily Rate (PKR/day)"
+                    required
+                    value={houseData.pricePerDay}
+                    onChange={(e) => setHouseData({ ...houseData, pricePerDay: e.target.value })}
+                    className="eh-input"
+                    style={{ marginBottom: '8px' }}
                   />
                 )}
                 {houseData.availableFor.includes('yearly') && (
@@ -967,103 +1073,109 @@ const EditHouse = () => {
                     placeholder="Yearly Total in PKR"
                     value={houseData.pricePerYear}
                     onChange={(e) => setHouseData({ ...houseData, pricePerYear: e.target.value })}
-                    style={{ width: '100%', padding: '10px', marginBottom: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                    className="eh-input"
                   />
                 )}
               </div>
 
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '15px' }}>
-                {['family', 'bachelors', 'both'].map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setHouseData({ ...houseData, suitableFor: s })}
-                    style={{
-                      flex: 1,
-                      padding: '8px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontWeight: 'bold',
-                      fontSize: '12px',
-                      border: houseData.suitableFor === s ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                      background: houseData.suitableFor === s ? '#eff6ff' : '#fff',
-                      color: houseData.suitableFor === s ? '#2563eb' : '#64748b',
-                      textTransform: 'capitalize',
-                    }}
-                  >
-                    {s === 'family' ? '👨‍👩‍👧‍👦 Family' : s === 'bachelors' ? '👤 Bachelors' : '🤝 Both'}
-                  </button>
-                ))}
-              </div>
+              {/* Residential Only: Family/Bachelors & Shared Roommates */}
+              {!isPlotOrCommercial && (
+                <>
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '15px' }}>
+                    {['family', 'bachelors', 'both'].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setHouseData({ ...houseData, suitableFor: s })}
+                        style={{
+                          flex: 1,
+                          padding: '8px',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          fontWeight: 'bold',
+                          fontSize: '12px',
+                          border: houseData.suitableFor === s ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                          background: houseData.suitableFor === s ? '#eff6ff' : '#fff',
+                          color: houseData.suitableFor === s ? '#2563eb' : '#64748b',
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {s === 'family' ? '👨‍👩‍👧‍👦 Family' : s === 'bachelors' ? '👤 Bachelors' : '🤝 Both'}
+                      </button>
+                    ))}
+                  </div>
 
-              <div style={{ background: houseData.isShared ? '#f0fdf4' : '#f8fafc', padding: '15px', borderRadius: '10px', border: houseData.isShared ? '1.5px solid #22c55e' : '1px solid #cbd5e1', marginBottom: '15px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', color: '#0f172a' }}>
-                  <input
-                    type="checkbox"
-                    checked={houseData.isShared}
-                    onChange={(e) => setHouseData({ ...houseData, isShared: e.target.checked })}
-                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                  />
-                  <Users size={18} color="#16a34a" />
-                  <span>
-                    {lang === 'en'
-                      ? '🎓 Allow Shared Room / Hostel / Roommates (Split Rent)'
-                      : '🎓 مشترکہ کمرہ / ہاسٹل / روم میٹ (Split Rent) کی اجازت دیں'}
-                  </span>
-                </label>
-
-                {houseData.isShared && (
-                  <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #bbf7d0' }}>
-                    <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#166534', display: 'block', marginBottom: '6px' }}>
-                      Sharing Preference:
+                  <div style={{ background: houseData.isShared ? '#f0fdf4' : '#f8fafc', padding: '15px', borderRadius: '10px', border: houseData.isShared ? '1.5px solid #22c55e' : '1px solid #cbd5e1', marginBottom: '15px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', color: '#0f172a' }}>
+                      <input
+                        type="checkbox"
+                        checked={houseData.isShared}
+                        onChange={(e) => setHouseData({ ...houseData, isShared: e.target.checked })}
+                        style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                      />
+                      <Users size={18} color="#16a34a" />
+                      <span>
+                        {lang === 'en'
+                          ? '🎓 Allow Shared Room / Hostel / Roommates (Split Rent)'
+                          : '🎓 مشترکہ کمرہ / ہاسٹل / روم میٹ (Split Rent) کی اجازت دیں'}
+                      </span>
                     </label>
-                    <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-                      {[
-                        { value: 'boys', label: '👨 Boys / Male' },
-                        { value: 'girls', label: '👩 Girls / Female' },
-                        { value: 'any', label: '🤝 Anyone' },
-                      ].map((g) => (
-                        <button
-                          key={g.value}
-                          type="button"
-                          onClick={() => setHouseData({ ...houseData, sharedGender: g.value })}
-                          style={{
-                            flex: 1,
-                            padding: '8px',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            fontWeight: 'bold',
-                            fontSize: '12px',
-                            border: houseData.sharedGender === g.value ? '2px solid #16a34a' : '1px solid #cbd5e1',
-                            background: houseData.sharedGender === g.value ? '#dcfce7' : '#fff',
-                            color: houseData.sharedGender === g.value ? '#15803d' : '#64748b',
-                          }}
-                        >
-                          {g.label}
-                        </button>
-                      ))}
-                    </div>
 
-                    <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#166534', display: 'block', marginBottom: '6px' }}>
-                      Split Rent Between (Total Persons):
-                    </label>
-                    <input
-                      type="number"
-                      min="2"
-                      max="10"
-                      value={houseData.totalBeds}
-                      onChange={(e) => setHouseData({ ...houseData, totalBeds: e.target.value })}
-                      style={{ width: '100%', padding: '9px', borderRadius: '6px', border: '1px solid #86efac', fontSize: '14px', boxSizing: 'border-box' }}
-                    />
+                    {houseData.isShared && (
+                      <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #bbf7d0' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#166534', display: 'block', marginBottom: '6px' }}>
+                          Sharing Preference:
+                        </label>
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+                          {[
+                            { value: 'boys', label: '👨 Boys / Male' },
+                            { value: 'girls', label: '👩 Girls / Female' },
+                            { value: 'any', label: '🤝 Anyone' },
+                          ].map((g) => (
+                            <button
+                              key={g.value}
+                              type="button"
+                              onClick={() => setHouseData({ ...houseData, sharedGender: g.value })}
+                              style={{
+                                flex: 1,
+                                padding: '8px',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontWeight: 'bold',
+                                fontSize: '12px',
+                                border: houseData.sharedGender === g.value ? '2px solid #16a34a' : '1px solid #cbd5e1',
+                                background: houseData.sharedGender === g.value ? '#dcfce7' : '#fff',
+                                color: houseData.sharedGender === g.value ? '#15803d' : '#64748b',
+                              }}
+                            >
+                              {g.label}
+                            </button>
+                          ))}
+                        </div>
 
-                    {splitRentPerPerson > 0 && (
-                      <div style={{ marginTop: '10px', background: '#dcfce7', color: '#14532d', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', fontWeight: 'bold' }}>
-                        💡 Auto Split Rent: PKR {splitRentPerPerson.toLocaleString()} / person per month
+                        <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#166534', display: 'block', marginBottom: '6px' }}>
+                          Split Rent Between (Total Persons):
+                        </label>
+                        <input
+                          type="number"
+                          min="2"
+                          max="10"
+                          value={houseData.totalBeds}
+                          onChange={(e) => setHouseData({ ...houseData, totalBeds: e.target.value })}
+                          className="eh-input"
+                          style={{ borderColor: '#86efac' }}
+                        />
+
+                        {splitRentPerPerson > 0 && (
+                          <div style={{ marginTop: '10px', background: '#dcfce7', color: '#14532d', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', fontWeight: 'bold' }}>
+                            💡 Auto Split Rent: PKR {splitRentPerPerson.toLocaleString()} / person per month
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
-              </div>
+                </>
+              )}
             </>
           )}
 
@@ -1073,8 +1185,8 @@ const EditHouse = () => {
             disabled={locating}
             style={{
               width: '100%',
-              padding: '9px 12px',
-              marginBottom: '10px',
+              padding: '10px 12px',
+              marginBottom: '12px',
               borderRadius: '8px',
               border: '1.5px solid #2563eb',
               background: '#eff6ff',
@@ -1092,33 +1204,37 @@ const EditHouse = () => {
             {locating ? 'Detecting Live Location...' : '📍 Use My Live Location (Auto-Fill City & Address)'}
           </button>
 
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>City:</label>
+          <div className="eh-grid-2">
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
+                City:
+              </label>
               <input
                 type="text"
                 required
                 value={houseData.city}
                 onChange={(e) => setHouseData({ ...houseData, city: e.target.value })}
-                style={{ width: '100%', padding: '10px', margin: '4px 0 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                className="eh-input"
               />
             </div>
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>Address:</label>
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
+                {isShop ? 'Market / Road Name:' : 'Address:'}
+              </label>
               <input
                 type="text"
                 required
                 value={houseData.address}
                 onChange={(e) => setHouseData({ ...houseData, address: e.target.value })}
-                style={{ width: '100%', padding: '10px', margin: '4px 0 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                className="eh-input"
               />
             </div>
           </div>
 
           {!isPlotOrCommercial && (
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>
+            <div className="eh-grid-2">
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
                   {isHotel ? 'Beds in Room:' : 'Bedrooms:'}
                 </label>
                 <input
@@ -1126,17 +1242,19 @@ const EditHouse = () => {
                   required
                   value={houseData.bedrooms}
                   onChange={(e) => setHouseData({ ...houseData, bedrooms: e.target.value })}
-                  style={{ width: '100%', padding: '10px', margin: '4px 0 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  className="eh-input"
                 />
               </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>Bathrooms:</label>
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
+                  Bathrooms:
+                </label>
                 <input
                   type="number"
                   required
                   value={houseData.bathrooms}
                   onChange={(e) => setHouseData({ ...houseData, bathrooms: e.target.value })}
-                  style={{ width: '100%', padding: '10px', margin: '4px 0 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  className="eh-input"
                 />
               </div>
             </div>
@@ -1149,12 +1267,12 @@ const EditHouse = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px', marginBottom: '12px' }}>
               {[
-                { key: 'separateMeter', label: isHotel ? '❄️ AC / Heating' : '⚡ Separate Bijli Meter' },
+                { key: 'separateMeter', label: isHotel ? '❄️ AC / Heating' : isShop ? '⚡ Commercial Meter' : '⚡ Separate Bijli Meter' },
                 { key: 'solarOrUps', label: '☀️ Solar / UPS Backup' },
                 { key: 'suiGas', label: isHotel ? '🔥 Hot Water / Gas' : '🔥 Sui Gas Available' },
                 { key: 'water24x7', label: '💧 24/7 Water / Boring' },
                 { key: 'wifi', label: '📶 Fiber WiFi' },
-                { key: 'parking', label: '🚗 Bike/Car Parking' },
+                { key: 'parking', label: isShop ? '🚗 Customer Parking' : '🚗 Bike/Car Parking' },
               ].map((u) => {
                 const active = houseData.utilities[u.key];
                 return (
@@ -1182,10 +1300,11 @@ const EditHouse = () => {
 
             <input
               type="text"
-              placeholder="📍 Nearby University / Metro / Landmark"
+              placeholder={isShop ? '📍 Famous Market / Chowk Nearby' : '📍 Nearby University / Metro / Landmark'}
               value={houseData.nearLandmark}
               onChange={(e) => setHouseData({ ...houseData, nearLandmark: e.target.value })}
-              style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+              className="eh-input"
+              style={{ fontSize: '13px' }}
             />
           </div>
 
@@ -1200,7 +1319,7 @@ const EditHouse = () => {
               multiple
               onChange={handleMultipleImages}
               disabled={uploadProgress !== null}
-              style={{ padding: '8px', border: '1.5px dashed #2563eb', background: '#eff6ff', width: '100%', borderRadius: '6px', cursor: 'pointer', boxSizing: 'border-box' }}
+              style={{ padding: '8px', border: '1.5px dashed #2563eb', background: '#eff6ff', width: '100%', borderRadius: '6px', cursor: 'pointer' }}
             />
 
             {houseData.images.length > 0 && (
@@ -1261,7 +1380,7 @@ const EditHouse = () => {
                   accept="video/*"
                   onChange={handleVideoUpload}
                   disabled={uploadProgress !== null}
-                  style={{ padding: '8px', background: '#ffffff', width: '100%', borderRadius: '6px', border: '1px solid #cbd5e1', cursor: 'pointer', boxSizing: 'border-box' }}
+                  style={{ padding: '8px', background: '#ffffff', width: '100%', borderRadius: '6px', border: '1px solid #cbd5e1', cursor: 'pointer' }}
                 />
                 <p style={{ fontSize: '12px', color: '#475569', margin: '8px 0 4px', fontWeight: 'bold' }}>
                   OR Paste YouTube / Reels Video Link:
@@ -1271,19 +1390,23 @@ const EditHouse = () => {
                   placeholder="https://youtu.be/... or video link"
                   value={houseData.videoUrl}
                   onChange={(e) => setHouseData({ ...houseData, videoUrl: e.target.value })}
-                  style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                  className="eh-input"
+                  style={{ fontSize: '13px' }}
                 />
               </div>
             )}
           </div>
 
-          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>Description:</label>
+          <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569', display: 'block', marginBottom: '4px' }}>
+            Description:
+          </label>
           <textarea
             rows="3"
             required
             value={houseData.description}
             onChange={(e) => setHouseData({ ...houseData, description: e.target.value })}
-            style={{ width: '100%', padding: '10px', margin: '4px 0 15px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+            className="eh-input"
+            style={{ marginBottom: '15px', resize: 'vertical' }}
           />
 
           <button
@@ -1292,13 +1415,15 @@ const EditHouse = () => {
             disabled={loading || uploadProgress !== null}
             style={{
               width: '100%',
-              padding: '12px',
+              padding: '13px',
               opacity: loading ? 0.7 : 1,
               cursor: loading ? 'not-allowed' : 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '8px',
+              fontWeight: 'bold',
+              fontSize: '15px',
               background: isSale ? '#047857' : isHotel ? '#7c3aed' : undefined,
               borderColor: isSale ? '#047857' : isHotel ? '#7c3aed' : undefined,
             }}
@@ -1309,6 +1434,8 @@ const EditHouse = () => {
               </>
             ) : isHotel ? (
               'Save Hotel & Calendar Updates 🏨'
+            ) : isShop ? (
+              'Save Shop Updates 🏪'
             ) : (
               'Save & Update Property'
             )}

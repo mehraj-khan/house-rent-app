@@ -14,6 +14,7 @@ import {
   XCircle,
   Eye,
   MousePointerClick,
+  Flag,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -49,17 +50,19 @@ const AdminDashboard = () => {
   const [allHouses, setAllHouses] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
   const [allAds, setAllAds] = useState([]);
+  const [allReports, setAllReports] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const fetchAllAdminData = async () => {
     try {
       setLoading(true);
-      const [statsRes, bookingsRes, housesRes, usersRes, adsRes] = await Promise.all([
+      const [statsRes, bookingsRes, housesRes, usersRes, adsRes, reportsRes] = await Promise.all([
         axios.get(`${API_URL}/api/admin/stats`).catch(() => ({ data: {} })),
         axios.get(`${API_URL}/api/bookings/all`).catch(() => ({ data: [] })),
         axios.get(`${API_URL}/api/houses?purpose=all`).catch(() => ({ data: { houses: [] } })),
         axios.get(`${API_URL}/api/admin/users`).catch(() => ({ data: [] })),
         axios.get(`${API_URL}/api/ads/admin/all`).catch(() => ({ data: [] })),
+        axios.get(`${API_URL}/api/houses/admin/reports`).catch(() => ({ data: [] })),
       ]);
 
       if (statsRes?.data) setStats((prev) => ({ ...prev, ...statsRes.data }));
@@ -67,6 +70,7 @@ const AdminDashboard = () => {
       if (Array.isArray(housesRes?.data?.houses)) setAllHouses(housesRes.data.houses);
       if (Array.isArray(usersRes?.data)) setAllUsers(usersRes.data);
       if (Array.isArray(adsRes?.data)) setAllAds(adsRes.data);
+      if (Array.isArray(reportsRes?.data)) setAllReports(reportsRes.data);
     } catch (err) {
       console.error('Admin data fetch error:', err);
     } finally {
@@ -158,7 +162,25 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleReportAction = async (reportId, status, deleteListing = false) => {
+    const msg = deleteListing
+      ? 'Delete this reported listing permanently and resolve report?'
+      : `Mark this report as ${status}?`;
+    if (!window.confirm(msg)) return;
+    try {
+      const res = await axios.put(`${API_URL}/api/houses/admin/reports/${reportId}`, {
+        status,
+        deleteListing,
+      });
+      alert(res.data?.message || 'Updated!');
+      fetchAllAdminData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error');
+    }
+  };
+
   const pendingAdsCount = allAds.filter((a) => a.status === 'pending').length;
+  const pendingReportsCount = allReports.filter((r) => r.status === 'pending').length;
 
   const filteredAdminHouses = allHouses.filter((h) => {
     if (houseFilter === 'sale') return h.purpose === 'sale';
@@ -173,6 +195,7 @@ const AdminDashboard = () => {
     { key: 'escrow', label: `Bookings (${allBookings.length})`, icon: <ShieldCheck size={18} /> },
     { key: 'houses', label: `Listings (${allHouses.length})`, icon: <Home size={18} /> },
     { key: 'users', label: `Users (${allUsers.length})`, icon: <Users size={18} /> },
+    { key: 'reports', label: `Reports (${allReports.length})`, badge: pendingReportsCount, icon: <Flag size={18} /> },
   ];
 
   return (
@@ -315,6 +338,7 @@ const AdminDashboard = () => {
               {activeTab === 'escrow' && 'Bookings, Hotels & Escrow Verifications'}
               {activeTab === 'houses' && 'All Listed Properties Moderation (Rent, Hotels & Sale)'}
               {activeTab === 'users' && 'Registered Users Management'}
+              {activeTab === 'reports' && 'User Reports & Fake Listing Moderation'}
             </h2>
             <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0' }}>Live real-time database management</p>
           </div>
@@ -354,6 +378,7 @@ const AdminDashboard = () => {
                 • <b>Ads &amp; Boosts</b> ٹیب میں جا کر نئے Banner Ads اور House Boosts کی TID چیک کر کے Approve کریں۔<br />
                 • <b>Bookings</b> ٹیب میں ہوٹل کی ڈائریکٹ بکنگز اور Escrow ٹوکنز کی مانیٹرنگ کریں۔<br />
                 • <b>Listings</b> میں Rent، Hotels اور Sale پراپرٹیز چیک کریں اور فیک اشتہار ڈیلیٹ کریں۔<br />
+                • <b>Reports</b> میں یوزرز کی بھیجی گئی رپورٹس دیکھ کر 1 کلک پر جعلی اشتہار ہٹائیں۔<br />
                 • <b>Users</b> ٹیب میں مالکان/ہوٹلز کو Verify ✅ کریں یا فراڈ اکاؤنٹ بین کریں۔
               </p>
             </div>
@@ -855,6 +880,103 @@ const AdminDashboard = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* 6. REPORTS */}
+        {activeTab === 'reports' && (
+          <div style={{ display: 'grid', gap: '14px' }}>
+            {allReports.length === 0 ? (
+              <div className="house-card" style={{ padding: '35px', textAlign: 'center', color: '#64748b' }}>
+                No user reports submitted yet. 🎉
+              </div>
+            ) : (
+              allReports.map((rep) => (
+                <div
+                  key={rep._id}
+                  className="house-card"
+                  style={{
+                    padding: '18px',
+                    borderLeft:
+                      rep.status === 'pending'
+                        ? '5px solid #dc2626'
+                        : rep.status === 'resolved'
+                        ? '5px solid #16a34a'
+                        : '5px solid #94a3b8',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
+                    <div>
+                      <span style={{ fontSize: '11px', fontWeight: 'bold', background: '#fee2e2', color: '#b91c1c', padding: '3px 9px', borderRadius: '6px', textTransform: 'uppercase' }}>
+                        🚩 {rep.reason?.replace(/_/g, ' ')}
+                      </span>
+                      <h4 style={{ margin: '6px 0 4px', fontSize: '16px', color: '#0f172a' }}>
+                        {rep.house ? `${rep.house.title} (${rep.house.city})` : 'Listing Already Deleted'}
+                      </h4>
+                      <div style={{ fontSize: '12.5px', color: '#475569' }}>
+                        Reported by: <b>{rep.reportedBy?.name || rep.reporterName || 'Guest'}</b>{' '}
+                        {(rep.reporterPhone || rep.reportedBy?.phone) && (
+                          <>({rep.reporterPhone || rep.reportedBy?.phone})</>
+                        )}{' '}
+                        • {new Date(rep.createdAt).toLocaleDateString()}
+                      </div>
+                      {rep.details && (
+                        <p style={{ margin: '6px 0 0', fontSize: '13px', color: '#334155', background: '#f8fafc', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                          &ldquo;{rep.details}&rdquo;
+                        </p>
+                      )}
+                    </div>
+
+                    <span
+                      style={{
+                        padding: '4px 12px',
+                        borderRadius: '999px',
+                        fontSize: '11px',
+                        fontWeight: 'bold',
+                        textTransform: 'uppercase',
+                        background: rep.status === 'pending' ? '#fef3c7' : rep.status === 'resolved' ? '#dcfce7' : '#f1f5f9',
+                        color: rep.status === 'pending' ? '#b45309' : rep.status === 'resolved' ? '#15803d' : '#64748b',
+                      }}
+                    >
+                      {rep.status}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
+                    {rep.house?._id && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/house/${rep.house._id}`)}
+                        className="btn-secondary"
+                        style={{ padding: '7px 12px', fontSize: '12.5px' }}
+                      >
+                        View Listing
+                      </button>
+                    )}
+
+                    {rep.house?._id && rep.status === 'pending' && (
+                      <button
+                        type="button"
+                        onClick={() => handleReportAction(rep._id, 'resolved', true)}
+                        style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '8px', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer' }}
+                      >
+                        🗑️ Delete Fake Listing &amp; Resolve
+                      </button>
+                    )}
+
+                    {rep.status === 'pending' && (
+                      <button
+                        type="button"
+                        onClick={() => handleReportAction(rep._id, 'dismissed', false)}
+                        style={{ background: '#e2e8f0', color: '#334155', border: 'none', padding: '7px 14px', borderRadius: '8px', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer' }}
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
       </div>

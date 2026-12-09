@@ -6,7 +6,8 @@ import {
   MapPin, Bed, Bath, ArrowLeft, MessageCircle,
   ShieldCheck, Sparkles, Clock, Star, Send,
   FileText, Video, X, Handshake, Target, Layers, Eye, Calendar, Phone,
-  CheckCircle, ChevronLeft, ChevronRight, BedDouble, Save, Heart
+  CheckCircle, ChevronLeft, ChevronRight, BedDouble, Save, Heart,
+  Share2, Copy, Check, Flag
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import RentAgreementModal from '../components/RentAgreementModal.jsx';
@@ -68,8 +69,8 @@ const HouseDetails = () => {
   const [house, setHouse] = useState(null);
   const [similarHouses, setSimilarHouses] = useState([]);
   const [activeImage, setActiveImage] = useState('');
-const { currentUser, lang, savedIds, toggleSaveHouse } = useAuth();
-const isSaved = savedIds?.includes(String(id));
+  const { currentUser, lang, savedIds, toggleSaveHouse } = useAuth();
+  const isSaved = savedIds?.includes(String(id));
 
   const navigate = useNavigate();
 
@@ -81,7 +82,7 @@ const isSaved = savedIds?.includes(String(id));
     year: now.getFullYear(),
     month: now.getMonth(),
   });
-  const [pickStep, setPickStep] = useState('start'); // 'start' | 'end'
+  const [pickStep, setPickStep] = useState('start');
 
   // Owner Availability Edit States
   const [ownerAvailable, setOwnerAvailable] = useState(true);
@@ -116,8 +117,35 @@ const isSaved = savedIds?.includes(String(id));
   const [transactionId, setTransactionId] = useState('');
   const [submittingToken, setSubmittingToken] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
-  // 🏨 Direct Hotel / Property Booking Modal States (0 روپے آن لائن)
+  const [showReportModal, setShowReportModal] = useState(false);
+const [reportReason, setReportReason] = useState('already_sold_rented');
+const [reportDetails, setReportDetails] = useState('');
+const [reportPhone, setReportPhone] = useState('');
+const [submittingReport, setSubmittingReport] = useState(false);
+
+const handleReportSubmit = async (e) => {
+  e.preventDefault();
+  setSubmittingReport(true);
+  try {
+    const res = await axios.post(`${API_URL}/api/houses/${id}/report`, {
+      reason: reportReason,
+      details: reportDetails,
+      reporterName: currentUser?.name || 'Guest User',
+      reporterPhone: reportPhone || currentUser?.phone || '',
+    });
+    alert(res.data?.message || 'Report submitted to Admin! 🚩');
+    setShowReportModal(false);
+    setReportDetails('');
+  } catch (err) {
+    alert('Error: ' + (err.response?.data?.message || err.message));
+  } finally {
+    setSubmittingReport(false);
+  }
+};
+
+  // 🏨 Direct Hotel / Property Booking Modal States
   const [showDirectBookModal, setShowDirectBookModal] = useState(false);
   const [bookName, setBookName] = useState('');
   const [bookPhone, setBookPhone] = useState('');
@@ -175,6 +203,7 @@ const isSaved = savedIds?.includes(String(id));
 
   const isSale = house?.purpose === 'sale';
   const isHotel = !isSale && house?.propertyType === 'hotel';
+  const isShop = house?.propertyType === 'shop';
   const isFeatured = Boolean(
     house?.isFeaturedActive ||
       (house?.isFeatured &&
@@ -187,7 +216,29 @@ const isSaved = savedIds?.includes(String(id));
     currentUserId && houseOwnerId && String(currentUserId) === String(houseOwnerId)
   );
 
-  // تمام بلاک تاریخوں کا سیٹ (مالک کی blockedDates + بک شدہ تاریخیں)
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2500);
+    } catch {
+      alert(window.location.href);
+    }
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!house) return;
+    const priceLine = isSale
+      ? `💰 Price: PKR ${formatPKR(house.salePrice)}`
+      : isHotel
+      ? `💰 Rate: PKR ${(house.pricePerDay || 0).toLocaleString()} / night (0% Fee)`
+      : `💰 Rent: PKR ${(house.rentPrice || 0).toLocaleString()} / month`;
+
+    const icon = isHotel ? '🏨' : isShop ? '🏪' : isSale ? '🏷️' : '🏠';
+    const shareMessage = `${icon} *${house.title}*\n📍 ${house.address}, ${house.city}\n${priceLine}\n\n🔗 View photos & details:\n${window.location.href}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage)}`, '_blank', 'noopener,noreferrer');
+  };
+
   const effectiveBlockedSet = useMemo(() => {
     const sourceDates = isActualOwner
       ? ownerBlockedDates
@@ -266,11 +317,11 @@ const isSaved = savedIds?.includes(String(id));
       else if (selectedDuration === 'yearly') setDurationCount(Math.ceil(diffDays / 365) || 1);
 
       if (house?.availableFrom && start < new Date(house.availableFrom)) {
-        setDateError(`Room available starting from ${new Date(house.availableFrom).toLocaleDateString()}!`);
+        setDateError(`Available starting from ${new Date(house.availableFrom).toLocaleDateString()}!`);
         return;
       }
       if (house?.availableTo && end > new Date(house.availableTo)) {
-        setDateError(`Room available only until ${new Date(house.availableTo).toLocaleDateString()}!`);
+        setDateError(`Available only until ${new Date(house.availableTo).toLocaleDateString()}!`);
         return;
       }
 
@@ -318,7 +369,6 @@ const isSaved = savedIds?.includes(String(id));
   const handleCalendarDayClick = (dateStr) => {
     if (dateStr < todayStr) return;
 
-    // اگر مالک خود دیکھ رہا ہے تو تاریخ کو بلاک / ان بلاک کرے
     if (isActualOwner && isHotel) {
       setOwnerBlockedDates((prev) =>
         prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr].sort()
@@ -326,7 +376,6 @@ const isSaved = savedIds?.includes(String(id));
       return;
     }
 
-    // اگر گاہک دیکھ رہا ہے تو بلاک تاریخ پر کلک نہ ہو
     if (effectiveBlockedSet.has(dateStr)) return;
 
     if (pickStep === 'start' || dateStr <= checkIn) {
@@ -506,45 +555,6 @@ const isSaved = savedIds?.includes(String(id));
       return;
     }
 
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '15px' }}>
-     <Link
-       to={isSale ? '/buy' : isHotel ? '/hotels' : '/'}
-       style={{
-         display: 'inline-flex',
-         alignItems: 'center',
-         gap: '6px',
-         color: isHotel ? '#7c3aed' : isSale ? '#047857' : '#2563eb',
-         textDecoration: 'none',
-         fontWeight: 'bold',
-       }}
-     >
-       <ArrowLeft size={18} />
-       {isSale ? 'Back to Buy Listings' : isHotel ? 'Back to Hotels' : 'Back to Rent Listings'}
-     </Link>
-
-     <button
-       type="button"
-       onClick={() => toggleSaveHouse(id)}
-       style={{
-         display: 'inline-flex',
-         alignItems: 'center',
-         gap: '6px',
-         padding: '8px 14px',
-         borderRadius: '999px',
-         border: isSaved ? '1.5px solid #ef4444' : '1.5px solid #cbd5e1',
-         background: isSaved ? '#fef2f2' : '#ffffff',
-         color: isSaved ? '#dc2626' : '#334155',
-         fontWeight: 'bold',
-         fontSize: '13px',
-         cursor: 'pointer',
-       }}
-     >
-       <Heart size={16} fill={isSaved ? '#ef4444' : 'none'} color={isSaved ? '#ef4444' : '#475569'} />
-       {isSaved ? (lang === 'en' ? 'Saved' : 'محفوظ شدہ') : (lang === 'en' ? 'Save' : 'محفوظ کریں')}
-     </button>
-   </div>
-
-
     setSubmittingToken(true);
     try {
       await axios.post(`${API_URL}/api/bookings/create`, {
@@ -620,10 +630,10 @@ const isSaved = savedIds?.includes(String(id));
   }
 
   const whatsappText = isSale
-    ? `Assalam-o-Alaikum! I saw your property "${house.title}" (${house.areaSize || ''} ${house.areaUnit || ''}) for PKR ${formatPKR(house.salePrice)} on HouseRent PK. Is it still available?`
+    ? `Assalam-o-Alaikum! I saw your ${isShop ? 'shop' : 'property'} "${house.title}" (${house.areaSize || ''} ${house.areaUnit || ''}) for PKR ${formatPKR(house.salePrice)} on HouseRent PK. Is it still available?`
     : isHotel
     ? `Assalam-o-Alaikum! I want to book a room at "${house.title}" from ${checkIn} to ${checkOut}. Is it available?`
-    : `Assalam-o-Alaikum! I saw your property "${house.title}" on HouseRent PK. Is it available to visit?`;
+    : `Assalam-o-Alaikum! I saw your ${isShop ? 'shop' : 'property'} "${house.title}" on HouseRent PK. Is it available to visit?`;
 
   const whatsappUrl = `https://wa.me/${formatWhatsAppNumber(house.owner?.phone)}?text=${encodeURIComponent(whatsappText)}`;
 
@@ -682,7 +692,8 @@ const isSaved = savedIds?.includes(String(id));
         }
       `}</style>
 
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '15px' }}>
+      {/* Top Back + Share + Copy + Save Bar */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '15px' }}>
         <Link
           to={isSale ? '/buy' : isHotel ? '/hotels' : '/'}
           style={{
@@ -698,26 +709,70 @@ const isSaved = savedIds?.includes(String(id));
           {isSale ? 'Back to Buy Listings' : isHotel ? 'Back to Hotels' : 'Back to Rent Listings'}
         </Link>
 
-        <button
-          type="button"
-          onClick={() => toggleSaveHouse(id)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '8px 14px',
-            borderRadius: '999px',
-            border: isSaved ? '1.5px solid #ef4444' : '1.5px solid #cbd5e1',
-            background: isSaved ? '#fef2f2' : '#ffffff',
-            color: isSaved ? '#dc2626' : '#334155',
-            fontWeight: 'bold',
-            fontSize: '13px',
-            cursor: 'pointer',
-          }}
-        >
-          <Heart size={16} fill={isSaved ? '#ef4444' : 'none'} color={isSaved ? '#ef4444' : '#475569'} />
-          {isSaved ? (lang === 'en' ? 'Saved' : 'محفوظ شدہ') : (lang === 'en' ? 'Save' : 'محفوظ کریں')}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleWhatsAppShare}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 13px',
+              borderRadius: '999px',
+              border: '1.5px solid #86efac',
+              background: '#f0fdf4',
+              color: '#15803d',
+              fontWeight: 'bold',
+              fontSize: '13px',
+              cursor: 'pointer',
+            }}
+          >
+            <Share2 size={15} />
+            {lang === 'en' ? 'Share' : 'شیئر کریں'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 13px',
+              borderRadius: '999px',
+              border: linkCopied ? '1.5px solid #2563eb' : '1.5px solid #cbd5e1',
+              background: linkCopied ? '#eff6ff' : '#ffffff',
+              color: linkCopied ? '#1d4ed8' : '#334155',
+              fontWeight: 'bold',
+              fontSize: '13px',
+              cursor: 'pointer',
+            }}
+          >
+            {linkCopied ? <Check size={15} /> : <Copy size={15} />}
+            {linkCopied ? (lang === 'en' ? 'Copied!' : 'کاپی ہو گیا!') : (lang === 'en' ? 'Copy Link' : 'لنک کاپی')}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleSaveHouse(id)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 14px',
+              borderRadius: '999px',
+              border: isSaved ? '1.5px solid #ef4444' : '1.5px solid #cbd5e1',
+              background: isSaved ? '#fef2f2' : '#ffffff',
+              color: isSaved ? '#dc2626' : '#334155',
+              fontWeight: 'bold',
+              fontSize: '13px',
+              cursor: 'pointer',
+            }}
+          >
+            <Heart size={16} fill={isSaved ? '#ef4444' : 'none'} color={isSaved ? '#ef4444' : '#475569'} />
+            {isSaved ? (lang === 'en' ? 'Saved' : 'محفوظ شدہ') : (lang === 'en' ? 'Save' : 'محفوظ کریں')}
+          </button>
+        </div>
       </div>
 
       {/* Auto-Match Radar */}
@@ -818,12 +873,20 @@ const isSaved = savedIds?.includes(String(id));
               <span
                 style={{
                   fontSize: '11px', fontWeight: 'bold', padding: '4px 10px', borderRadius: '999px',
-                  background: isHotel ? '#f5f3ff' : isSale ? '#ecfdf5' : '#eff6ff',
-                  color: isHotel ? '#6d28d9' : isSale ? '#047857' : '#1d4ed8',
-                  border: isHotel ? '1px solid #ddd6fe' : isSale ? '1px solid #a7f3d0' : '1px solid #bfdbfe',
+                  background: isHotel ? '#f5f3ff' : isShop ? '#fef3c7' : isSale ? '#ecfdf5' : '#eff6ff',
+                  color: isHotel ? '#6d28d9' : isShop ? '#b45309' : isSale ? '#047857' : '#1d4ed8',
+                  border: isHotel ? '1px solid #ddd6fe' : isShop ? '1px solid #fcd34d' : isSale ? '1px solid #a7f3d0' : '1px solid #bfdbfe',
                 }}
               >
-                {isHotel ? '🏨 HOTEL / STAY' : isSale ? '🏷️ FOR SALE' : '🏢 FOR RENT'}
+                {isHotel
+                  ? '🏨 HOTEL / STAY'
+                  : isShop && isSale
+                  ? '🏪 SHOP FOR SALE'
+                  : isShop
+                  ? '🏪 SHOP FOR RENT'
+                  : isSale
+                  ? '🏷️ FOR SALE'
+                  : '🏢 FOR RENT'}
               </span>
               {isHotel && (
                 <span
@@ -836,14 +899,14 @@ const isSaved = savedIds?.includes(String(id));
                   {house.isAvailable !== false ? '🟢 Available Now' : '🔴 Currently Full'}
                 </span>
               )}
-              {house.propertyType && !isHotel && (
+              {house.propertyType && !isHotel && !isShop && (
                 <span style={{ fontSize: '11px', fontWeight: 'bold', padding: '4px 10px', borderRadius: '999px', background: '#f1f5f9', color: '#334155', textTransform: 'capitalize' }}>
                   {house.propertyType}
                 </span>
               )}
               {isSale && house.possessionStatus && (
                 <span style={{ fontSize: '11px', fontWeight: 'bold', padding: '4px 10px', borderRadius: '999px', background: '#fef3c7', color: '#b45309' }}>
-                  {house.possessionStatus === 'ready' ? '✅ Ready for Possession' : house.possessionStatus === 'file' ? '📄 Plot File' : '🏗️ Under Construction'}
+                  {house.possessionStatus === 'ready' ? '✅ Ready for Possession' : house.possessionStatus === 'file' ? (isShop ? '📄 Allotment' : '📄 Plot File') : '🏗️ Under Construction'}
                 </span>
               )}
               <span style={{ fontSize: '12px', color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: 'auto' }}>
@@ -868,7 +931,7 @@ const isSaved = savedIds?.includes(String(id));
               <div style={{ background: '#eff6ff', padding: '12px 16px', borderRadius: '8px', border: '1px solid #bfdbfe', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Clock color="#2563eb" size={18} />
                 <span style={{ fontSize: '13px', color: '#1e40af' }}>
-                  <b>Host Availability Window:</b> Available {house.availableFrom ? `from ${new Date(house.availableFrom).toLocaleDateString()}` : 'anytime'} {house.availableTo ? `until ${new Date(house.availableTo).toLocaleDateString()}` : 'onwards'}.
+                  <b>Availability Window:</b> Available {house.availableFrom ? `from ${new Date(house.availableFrom).toLocaleDateString()}` : 'anytime'} {house.availableTo ? `until ${new Date(house.availableTo).toLocaleDateString()}` : 'onwards'}.
                 </span>
               </div>
             )}
@@ -895,9 +958,7 @@ const isSaved = savedIds?.includes(String(id));
                   <div>
                     <h4 style={{ margin: 0, fontSize: '15.5px', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Calendar size={17} color="#7c3aed" />
-                      {lang === 'en'
-                        ? 'Live Room Availability Calendar'
-                        : 'کمرے کی لائیو دستیابی کا کیلنڈر'}
+                      {lang === 'en' ? 'Live Room Availability Calendar' : 'کمرے کی لائیو دستیابی کا کیلنڈر'}
                     </h4>
                     <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#64748b' }}>
                       {isActualOwner
@@ -952,7 +1013,6 @@ const isSaved = savedIds?.includes(String(id));
                   )}
                 </div>
 
-                {/* Month Navigation */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', padding: '7px 10px', borderRadius: '10px', marginBottom: '8px', border: '1px solid #e2e8f0' }}>
                   <button
                     type="button"
@@ -985,7 +1045,6 @@ const isSaved = savedIds?.includes(String(id));
                   </button>
                 </div>
 
-                {/* Week Headers */}
                 <div className="hd-cal-grid" style={{ marginBottom: '5px' }}>
                   {WEEK_DAYS.map((wd) => (
                     <div key={wd} style={{ textAlign: 'center', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>
@@ -994,7 +1053,6 @@ const isSaved = savedIds?.includes(String(id));
                   ))}
                 </div>
 
-                {/* Days */}
                 <div className="hd-cal-grid">
                   {calendarCells.map((cell, idx) => {
                     if (!cell) return <div key={`empty-${idx}`} />;
@@ -1011,34 +1069,12 @@ const isSaved = savedIds?.includes(String(id));
                         disabled={isPast || (!isActualOwner && isBlocked)}
                         onClick={() => handleCalendarDayClick(cell.dateStr)}
                         className="hd-cal-cell"
-                        title={
-                          isPast
-                            ? 'Past'
-                            : isBlocked
-                            ? 'Occupied / Blocked'
-                            : 'Available'
-                        }
+                        title={isPast ? 'Past' : isBlocked ? 'Occupied / Blocked' : 'Available'}
                         style={{
                           cursor: isPast || (!isActualOwner && isBlocked) ? 'not-allowed' : 'pointer',
-                          border: isSelected
-                            ? '2px solid #7c3aed'
-                            : isBlocked
-                            ? '1px solid #fca5a5'
-                            : '1px solid #bbf7d0',
-                          background: isPast
-                            ? '#f1f5f9'
-                            : isSelected
-                            ? '#7c3aed'
-                            : isBlocked
-                            ? '#fee2e2'
-                            : '#f0fdf4',
-                          color: isPast
-                            ? '#94a3b8'
-                            : isSelected
-                            ? '#ffffff'
-                            : isBlocked
-                            ? '#b91c1c'
-                            : '#15803d',
+                          border: isSelected ? '2px solid #7c3aed' : isBlocked ? '1px solid #fca5a5' : '1px solid #bbf7d0',
+                          background: isPast ? '#f1f5f9' : isSelected ? '#7c3aed' : isBlocked ? '#fee2e2' : '#f0fdf4',
+                          color: isPast ? '#94a3b8' : isSelected ? '#ffffff' : isBlocked ? '#b91c1c' : '#15803d',
                           textDecoration: isBlocked ? 'line-through' : 'none',
                         }}
                       >
@@ -1079,12 +1115,12 @@ const isSaved = savedIds?.includes(String(id));
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}>
                 {[
-                  { key: 'separateMeter', label: isHotel ? '❄️ AC / Heating' : '⚡ Separate Bijli Meter' },
+                  { key: 'separateMeter', label: isHotel ? '❄️ AC / Heating' : isShop ? '⚡ Commercial Meter' : '⚡ Separate Bijli Meter' },
                   { key: 'solarOrUps', label: '☀️ Solar / UPS / Generator' },
                   { key: 'suiGas', label: isHotel ? '🔥 Hot Water / Gas' : '🔥 Sui Gas' },
                   { key: 'water24x7', label: '💧 24/7 Water Supply' },
                   { key: 'wifi', label: '📶 Fiber WiFi' },
-                  { key: 'parking', label: '🚗 Free Parking' },
+                  { key: 'parking', label: isShop ? '🚗 Customer Parking' : '🚗 Free Parking' },
                 ].map((item) => {
                   const hasIt = Boolean(house.utilities?.[item.key]);
                   return (
@@ -1106,7 +1142,7 @@ const isSaved = savedIds?.includes(String(id));
               </div>
             </div>
 
-            {!isSale && !isHotel && house.marketStats && house.marketStats.sampleCount > 0 && (
+            {!isSale && !isHotel && !isShop && house.marketStats && house.marketStats.sampleCount > 0 && (
               <div
                 style={{
                   padding: '16px', borderRadius: '12px', marginBottom: '18px',
@@ -1131,13 +1167,13 @@ const isSaved = savedIds?.includes(String(id));
               </div>
             )}
 
-            <h3>About this {isHotel ? 'hotel / room' : 'property'}</h3>
+            <h3>About this {isHotel ? 'hotel / room' : isShop ? 'shop' : 'property'}</h3>
             <p style={{ lineHeight: '1.6', color: '#334155', margin: '8px 0 20px', whiteSpace: 'pre-line' }}>{house.description}</p>
 
             {/* Contact, Live Chat & Agreement */}
             <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '25px' }}>
               <p style={{ fontSize: '14px', marginBottom: '6px' }}>
-                {isHotel ? 'Hotel / Manager:' : isSale ? 'Owner / Seller:' : 'Host:'} <b>{house.owner?.name || 'Property Owner'}</b> ({house.owner?.phone || 'N/A'})
+                {isHotel ? 'Hotel / Manager:' : isSale ? 'Owner / Seller:' : 'Host / Owner:'} <b>{house.owner?.name || 'Property Owner'}</b> ({house.owner?.phone || 'N/A'})
                 {house.owner?.isVerified && (
                   <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 'bold', background: '#dbeafe', color: '#1d4ed8', padding: '2px 7px', borderRadius: '999px' }}>
                     ✅ Verified
@@ -1147,7 +1183,7 @@ const isSaved = savedIds?.includes(String(id));
 
               {house.owner?.phone && (
                 <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="btn-whatsapp" style={{ marginTop: '8px' }}>
-                  <MessageCircle size={18} /> {isHotel ? 'WhatsApp Hotel Directly' : isSale ? 'Message Seller on WhatsApp' : 'Message Host on WhatsApp'}
+                  <MessageCircle size={18} /> {isHotel ? 'WhatsApp Hotel Directly' : isSale ? 'Message Seller on WhatsApp' : 'Message Owner on WhatsApp'}
                 </a>
               )}
 
@@ -1170,7 +1206,7 @@ const isSaved = savedIds?.includes(String(id));
                   }}
                 >
                   <MessageCircle size={18} color="#60a5fa" />
-                  {isHotel ? 'Live Chat with Hotel' : isSale ? 'Live Chat with Seller' : 'Live Chat with Host'}
+                  {isHotel ? 'Live Chat with Hotel' : isSale ? 'Live Chat with Seller' : 'Live Chat with Owner'}
                 </button>
               )}
 
@@ -1275,12 +1311,12 @@ const isSaved = savedIds?.includes(String(id));
               <span
                 style={{
                   fontSize: '11px', fontWeight: 'bold',
-                  color: isHotel ? '#6d28d9' : isSale ? '#047857' : '#1d4ed8',
-                  background: isHotel ? '#f5f3ff' : isSale ? '#ecfdf5' : '#eff6ff',
+                  color: isHotel ? '#6d28d9' : isShop ? '#b45309' : isSale ? '#047857' : '#1d4ed8',
+                  background: isHotel ? '#f5f3ff' : isShop ? '#fef3c7' : isSale ? '#ecfdf5' : '#eff6ff',
                   padding: '4px 10px', borderRadius: '999px',
                 }}
               >
-                {isHotel ? '🏨 PAY AT HOTEL' : isSale ? '🏷️ DEMAND PRICE' : '🏢 DIRECT RENTAL'}
+                {isHotel ? '🏨 PAY AT HOTEL' : isShop ? '🏪 SHOP DEAL' : isSale ? '🏷️ DEMAND PRICE' : '🏢 DIRECT RENTAL'}
               </span>
               <span style={{ fontSize: '11px', fontWeight: 'bold', color: '#15803d', background: '#dcfce7', padding: '4px 9px', borderRadius: '999px' }}>
                 0% Fee
@@ -1381,7 +1417,6 @@ const isSaved = savedIds?.includes(String(id));
                   </div>
                 )}
 
-                {/* 🏨 1. Direct Room / Stay Booking */}
                 {!isActualOwner && (
                   <button
                     type="button"
@@ -1418,7 +1453,6 @@ const isSaved = savedIds?.includes(String(id));
               </>
             )}
 
-            {/* مفت وزٹ بٹن (کرایہ اور سیل کے لیے) */}
             {!isHotel && !isActualOwner && (
               <button
                 type="button"
@@ -1440,7 +1474,6 @@ const isSaved = savedIds?.includes(String(id));
               </button>
             )}
 
-            {/* براہِ راست واٹس ایپ اور فون کال */}
             {house.owner?.phone && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
                 <a
@@ -1466,7 +1499,6 @@ const isSaved = savedIds?.includes(String(id));
               </div>
             )}
 
-            {/* لائیو چیٹ */}
             {house.owner && !isActualOwner && (
               <button
                 type="button"
@@ -1490,7 +1522,6 @@ const isSaved = savedIds?.includes(String(id));
               </button>
             )}
 
-            {/* مفت قیمت / کرایہ لگائیں */}
             {!isActualOwner && (
               <button
                 type="button"
@@ -1545,6 +1576,34 @@ const isSaved = savedIds?.includes(String(id));
                 ? 'No online payment required. The hotel/owner will contact you directly on your phone!'
                 : 'آن لائن کوئی پیسے نہیں دینے۔ ہوٹل یا مالک خود آپ کے فون پر رابطہ کرے گا!'}
             </div>
+            {!isActualOwner && (
+           <button
+             type="button"
+             onClick={() => {
+               setReportPhone(currentUser?.phone || '');
+               setShowReportModal(true);
+             }}
+             style={{
+               width: '100%',
+               marginTop: '10px',
+               padding: '8px',
+               background: 'transparent',
+               color: '#dc2626',
+               border: '1px dashed #fca5a5',
+               borderRadius: '8px',
+               fontSize: '12px',
+               fontWeight: 'bold',
+               cursor: 'pointer',
+               display: 'flex',
+               alignItems: 'center',
+               justifyContent: 'center',
+               gap: '6px',
+             }}
+           >
+             <Flag size={13} />
+             {lang === 'en' ? 'Report Fake / Sold Listing' : 'غلط یا بُک ہو چکے اشتہار کی رپورٹ کریں'}
+           </button>
+         )}
           </div>
         </div>
       </div>
@@ -1876,6 +1935,57 @@ const isSaved = savedIds?.includes(String(id));
           onClose={() => setShowChatModal(false)}
         />
       )}
+      {showReportModal && (
+     <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.75)', zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '15px' }}>
+       <div style={{ background: '#fff', padding: '24px', borderRadius: '14px', maxWidth: '440px', width: '100%' }}>
+         <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px', color: '#dc2626' }}>
+           <Flag size={20} /> Report This Listing
+         </h3>
+         <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '12px' }}>
+           Help keep HouseRent PK clean and trustworthy!
+         </p>
+         <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+           <select
+             value={reportReason}
+             onChange={(e) => setReportReason(e.target.value)}
+             style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+           >
+             <option value="already_sold_rented">Already Sold / Rented Out</option>
+             <option value="fake_listing">Fake Photos / Fake Property</option>
+             <option value="wrong_price">Misleading / Wrong Price</option>
+             <option value="wrong_phone">Phone Off / Wrong Number</option>
+             <option value="fraud_spam">Scam / Dealer Fraud</option>
+             <option value="other">Other Issue</option>
+           </select>
+
+           <input
+             type="text"
+             placeholder="Your Phone (Optional)"
+             value={reportPhone}
+             onChange={(e) => setReportPhone(e.target.value)}
+             style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+           />
+
+           <textarea
+             rows="3"
+             placeholder="Briefly describe the issue (optional)..."
+             value={reportDetails}
+             onChange={(e) => setReportDetails(e.target.value)}
+             style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+           />
+
+           <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+             <button type="submit" disabled={submittingReport} style={{ flex: 1, padding: '11px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>
+               {submittingReport ? 'Sending...' : 'Submit Report 🚩'}
+             </button>
+             <button type="button" onClick={() => setShowReportModal(false)} style={{ flex: 1, background: '#e2e8f0', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>
+               Cancel
+             </button>
+           </div>
+         </form>
+       </div>
+     </div>
+   )}
     </div>
   );
 };

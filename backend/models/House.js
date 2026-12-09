@@ -6,7 +6,7 @@ const houseSchema = new mongoose.Schema(
     purpose: { type: String, enum: ['rent', 'sale'], default: 'rent' },
     propertyType: {
       type: String,
-      enum: ['house', 'flat', 'plot', 'portion', 'commercial' ,'hotel'],
+      enum: ['house', 'flat', 'plot', 'portion', 'shop', 'commercial' ,'hotel'],
       default: 'house',
   },
 

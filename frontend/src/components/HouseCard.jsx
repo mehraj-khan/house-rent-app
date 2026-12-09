@@ -27,6 +27,7 @@ const HouseCard = ({ house }) => {
 
   const isSale = house.purpose === 'sale';
   const isHotel = !isSale && house.propertyType === 'hotel';
+  const isShop = house.propertyType === 'shop';
   const isHotelAvailable = house.isAvailable !== false;
   const isVerifiedOwner = Boolean(house.owner?.isVerified);
   const isFeatured = Boolean(
@@ -60,7 +61,7 @@ const HouseCard = ({ house }) => {
   };
 
   const u = house.utilities || {};
-  const isGreatDeal = !isSale && !isHotel && house.marketStats?.verdict === 'great_deal';
+  const isGreatDeal = !isSale && !isHotel && !isShop && house.marketStats?.verdict === 'great_deal';
 
   const renderHeartButton = () => (
     <button
@@ -183,7 +184,7 @@ const HouseCard = ({ house }) => {
             </span>
           ) : (
             <>
-              {house.suitableFor === 'family' && (
+              {!isShop && house.suitableFor === 'family' && (
                 <span
                   style={{
                     background: 'rgba(22, 101, 52, 0.9)',
@@ -198,7 +199,7 @@ const HouseCard = ({ house }) => {
                   👨‍👩‍👧‍👦 {lang === 'en' ? 'Family Only' : 'صرف فیملی'}
                 </span>
               )}
-              {house.suitableFor === 'bachelors' && !house.isShared && (
+              {!isShop && house.suitableFor === 'bachelors' && !house.isShared && (
                 <span
                   style={{
                     background: 'rgba(30, 64, 175, 0.9)',
@@ -240,6 +241,23 @@ const HouseCard = ({ house }) => {
               : lang === 'en'
               ? '🔴 Full'
               : '🔴 فل ہے'}
+          </span>
+        ) : isShop ? (
+          <span
+            style={{
+              position: 'absolute',
+              top: '10px',
+              right: '10px',
+              background: 'rgba(180, 83, 9, 0.94)',
+              color: 'white',
+              fontSize: '11px',
+              fontWeight: 'bold',
+              padding: '4px 9px',
+              borderRadius: '10px',
+              backdropFilter: 'blur(4px)',
+            }}
+          >
+            🏪 {lang === 'en' ? (isSale ? 'SHOP SALE' : 'SHOP RENT') : 'دکان'}
           </span>
         ) : isSale && house.propertyType ? (
           <span
@@ -358,7 +376,7 @@ const HouseCard = ({ house }) => {
       </div>
 
       <div className="house-info">
-        {!isSale && !isHotel && house.isShared && splitPrice > 0 ? (
+        {!isSale && !isHotel && !isShop && house.isShared && splitPrice > 0 ? (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
               <div
