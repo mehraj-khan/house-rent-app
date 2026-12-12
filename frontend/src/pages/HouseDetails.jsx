@@ -204,6 +204,8 @@ const handleReportSubmit = async (e) => {
   const isSale = house?.purpose === 'sale';
   const isHotel = !isSale && house?.propertyType === 'hotel';
   const isShop = house?.propertyType === 'shop';
+  const dealStatus = house?.dealStatus || 'active';
+const isDealInactive = dealStatus !== 'active';
   const isFeatured = Boolean(
     house?.isFeaturedActive ||
       (house?.isFeatured &&
@@ -807,6 +809,57 @@ const handleReportSubmit = async (e) => {
           </div>
         </div>
       )}
+
+      {isDealInactive && (
+     <div
+       style={{
+         background: '#fef2f2',
+         border: '1.5px solid #fca5a5',
+         color: '#991b1b',
+         padding: '14px 18px',
+         borderRadius: '12px',
+         marginBottom: '18px',
+         display: 'flex',
+         justifyContent: 'space-between',
+         alignItems: 'center',
+         flexWrap: 'wrap',
+         gap: '10px',
+         fontWeight: '700',
+         fontSize: '14px',
+       }}
+     >
+       <span>
+         {dealStatus === 'rented'
+           ? '✅ This property has been Rented Out! (یہ پراپرٹی کرایہ پر جا چکی ہے)'
+           : dealStatus === 'sold'
+           ? '🏷️ This property has been Sold! (یہ پراپرٹی فروخت ہو چکی ہے)'
+           : '⏸️ This listing is currently Paused by the owner.'}
+       </span>
+       {isActualOwner && (
+         <button
+           type="button"
+           onClick={async () => {
+             try {
+               await axios.put(`${API_URL}/api/houses/${id}/deal-status`, { dealStatus: 'active' });
+               setHouse((prev) => ({ ...prev, dealStatus: 'active' }));
+             } catch {}
+           }}
+           style={{
+             background: '#16a34a',
+             color: '#fff',
+             border: 'none',
+             padding: '7px 14px',
+             borderRadius: '8px',
+             fontWeight: 'bold',
+             fontSize: '12.5px',
+             cursor: 'pointer',
+           }}
+         >
+           ▶️ Re-Activate Listing
+         </button>
+       )}
+     </div>
+   )}
 
       <div className="hd-layout">
         {/* بایاں حصہ */}

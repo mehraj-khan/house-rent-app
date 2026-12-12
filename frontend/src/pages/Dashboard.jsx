@@ -27,7 +27,6 @@ const API_URL =
     ? 'http://localhost:5000'
     : 'https://house-rent-app-ten.vercel.app';
 
-// 🔒 ابھی اعتماد بنانے کے لیے آن لائن پیمنٹ/بوسٹ بند ہے (بعد میں آن کرنے کے لیے true کر دیں)
 const ENABLE_ONLINE_PAYMENT = false;
 
 const formatPKR = (amount) => {
@@ -64,7 +63,6 @@ const Dashboard = () => {
   const [incomingBookings, setIncomingBookings] = useState([]);
   const [savedHouses, setSavedHouses] = useState([]);
 
-  // House Boost Modal States
   const [boostHouse, setBoostHouse] = useState(null);
   const [boostDays, setBoostDays] = useState(7);
   const [boostMethod, setBoostMethod] = useState('JazzCash');
@@ -201,6 +199,19 @@ const Dashboard = () => {
     }
   };
 
+  const handleUpdateDealStatus = async (houseId, dealStatus) => {
+    try {
+      const res = await axios.put(`${API_URL}/api/houses/${houseId}/deal-status`, {
+        dealStatus,
+      });
+      setMyHouses((prev) =>
+        prev.map((h) => (h._id === houseId ? { ...h, dealStatus: res.data.house.dealStatus } : h))
+      );
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error');
+    }
+  };
+
   const handleCancelMyBooking = async (bookingId) => {
     if (!window.confirm('Cancel this booking request?')) return;
     try {
@@ -249,6 +260,13 @@ const Dashboard = () => {
   const pendingBookingsCount = incomingBookings.filter(
     (b) => b.status === 'pending_hotel'
   ).length;
+
+  // 📊 Owner Analytics Summary
+  const activeListingsCount = myHouses.filter(
+    (h) => (h.dealStatus || 'active') === 'active'
+  ).length;
+  const totalViews = myHouses.reduce((sum, h) => sum + (Number(h.views) || 0), 0);
+  const totalSaves = myHouses.reduce((sum, h) => sum + (Number(h.savesCount) || 0), 0);
 
   return (
     <div className="dash-wrapper">
@@ -329,6 +347,19 @@ const Dashboard = () => {
         .dash-booking-right { text-align: right; flex-shrink: 0; }
         .dash-houses-grid {
           display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px;
+        }
+        .dash-analytics-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+          gap: 10px;
+          margin-bottom: 18px;
+        }
+        .dash-stat-mini {
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+          padding: 12px 14px;
+          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
         }
         .dash-section-head {
           display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;
@@ -713,9 +744,50 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* TAB 3: My Properties */}
+      {/* TAB 3: My Properties + Owner Analytics */}
       {activeTab === 'my-properties' && (
         <div>
+          {/* 📊 Owner Performance Summary */}
+          {myHouses.length > 0 && (
+            <div className="dash-analytics-grid">
+              <div className="dash-stat-mini" style={{ borderLeft: '4px solid #16a34a' }}>
+                <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: '700' }}>
+                  🟢 Active Listings
+                </div>
+                <div style={{ fontSize: '22px', fontWeight: '800', color: '#15803d', marginTop: '2px' }}>
+                  {activeListingsCount} / {myHouses.length}
+                </div>
+              </div>
+
+              <div className="dash-stat-mini" style={{ borderLeft: '4px solid #2563eb' }}>
+                <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: '700' }}>
+                  👁️ Total Views
+                </div>
+                <div style={{ fontSize: '22px', fontWeight: '800', color: '#1d4ed8', marginTop: '2px' }}>
+                  {totalViews.toLocaleString()}
+                </div>
+              </div>
+
+              <div className="dash-stat-mini" style={{ borderLeft: '4px solid #ef4444' }}>
+                <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: '700' }}>
+                  ❤️ Total Saves
+                </div>
+                <div style={{ fontSize: '22px', fontWeight: '800', color: '#dc2626', marginTop: '2px' }}>
+                  {totalSaves.toLocaleString()}
+                </div>
+              </div>
+
+              <div className="dash-stat-mini" style={{ borderLeft: '4px solid #7c3aed' }}>
+                <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: '700' }}>
+                  📩 Guest Bookings
+                </div>
+                <div style={{ fontSize: '22px', fontWeight: '800', color: '#6d28d9', marginTop: '2px' }}>
+                  {incomingBookings.length}
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="dash-section-head">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0 }}>My Listed Properties ({filteredHouses.length})</h3>
@@ -764,6 +836,9 @@ const Dashboard = () => {
               {filteredHouses.map((house) => {
                 const isSale = house.purpose === 'sale';
                 const isHotel = !isSale && house.propertyType === 'hotel';
+                const isShop = house.propertyType === 'shop';
+                const dealStatus = house.dealStatus || 'active';
+                const isDealClosed = dealStatus !== 'active';
                 const isFeaturedActive = Boolean(
                   house.isFeatured &&
                     house.featuredUntil &&
@@ -779,6 +854,7 @@ const Dashboard = () => {
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                       overflow: 'hidden',
+                      opacity: isDealClosed ? 0.85 : 1,
                       border: isFeaturedActive ? '2px solid #f59e0b' : undefined,
                     }}
                   >
@@ -798,14 +874,14 @@ const Dashboard = () => {
                           fontWeight: 'bold',
                           padding: '3px 8px',
                           borderRadius: '8px',
-                          background: isHotel ? '#7c3aed' : isSale ? '#047857' : '#2563eb',
+                          background: isHotel ? '#7c3aed' : isShop ? '#b45309' : isSale ? '#047857' : '#2563eb',
                           color: '#fff',
                         }}
                       >
-                        {isHotel ? '🏨 HOTEL' : isSale ? '🏷️ FOR SALE' : '🏢 FOR RENT'}
+                        {isHotel ? '🏨 HOTEL' : isShop ? '🏪 SHOP' : isSale ? '🏷️ FOR SALE' : '🏢 FOR RENT'}
                       </span>
 
-                      {isFeaturedActive && (
+                      {isDealClosed ? (
                         <span
                           style={{
                             position: 'absolute',
@@ -815,12 +891,34 @@ const Dashboard = () => {
                             fontWeight: '800',
                             padding: '3px 8px',
                             borderRadius: '8px',
-                            background: '#f59e0b',
+                            background: dealStatus === 'paused' ? '#475569' : '#dc2626',
                             color: '#fff',
                           }}
                         >
-                          ⚡ FEATURED
+                          {dealStatus === 'rented'
+                            ? '✅ RENTED OUT'
+                            : dealStatus === 'sold'
+                            ? '🏷️ SOLD'
+                            : '⏸️ PAUSED'}
                         </span>
+                      ) : (
+                        isFeaturedActive && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: '10px',
+                              right: '10px',
+                              fontSize: '10px',
+                              fontWeight: '800',
+                              padding: '3px 8px',
+                              borderRadius: '8px',
+                              background: '#f59e0b',
+                              color: '#fff',
+                            }}
+                          >
+                            ⚡ FEATURED
+                          </span>
+                        )
                       )}
 
                       <div className="house-info">
@@ -835,8 +933,26 @@ const Dashboard = () => {
                         <div className="house-city">
                           {house.address}, {house.city}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
-                          👁️ {house.views || 0} views
+
+                        {/* 📊 Per-Property Analytics */}
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: '10px',
+                            flexWrap: 'wrap',
+                            fontSize: '11.5px',
+                            color: '#475569',
+                            marginTop: '7px',
+                            fontWeight: '600',
+                            background: '#f8fafc',
+                            padding: '6px 8px',
+                            borderRadius: '8px',
+                            border: '1px solid #e2e8f0',
+                          }}
+                        >
+                          <span>👁️ {house.views || 0}</span>
+                          <span>❤️ {house.savesCount || 0}</span>
+                          <span>📩 {house.bookingsCount || 0}</span>
                         </div>
                       </div>
                     </div>
@@ -863,6 +979,66 @@ const Dashboard = () => {
                             : '🔴 Full (Click to Reopen)'}
                         </button>
                       )}
+
+                      {isDealClosed ? (
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateDealStatus(house._id, 'active')}
+                          style={{
+                            width: '100%',
+                            padding: '8px',
+                            borderRadius: '8px',
+                            border: '1px solid #86efac',
+                            background: '#dcfce7',
+                            color: '#15803d',
+                            fontWeight: 'bold',
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ▶️ Re-Activate / Publish Again
+                        </button>
+                      ) : (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          {!isHotel && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateDealStatus(house._id, isSale ? 'sold' : 'rented')}
+                              style={{
+                                flex: 1,
+                                padding: '7px 6px',
+                                borderRadius: '8px',
+                                border: '1px solid #bfdbfe',
+                                background: '#eff6ff',
+                                color: '#1d4ed8',
+                                fontWeight: 'bold',
+                                fontSize: '11.5px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {isSale ? '🏷️ Mark Sold' : '✅ Mark Rented'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateDealStatus(house._id, 'paused')}
+                            style={{
+                              flex: 1,
+                              padding: '7px 6px',
+                              borderRadius: '8px',
+                              border: '1px solid #cbd5e1',
+                              background: '#f8fafc',
+                              color: '#475569',
+                              fontWeight: 'bold',
+                              fontSize: '11.5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            ⏸️ Pause Ad
+                          </button>
+                        </div>
+                      )}
+
                       {ENABLE_ONLINE_PAYMENT && !isFeaturedActive && (
                         <button
                           type="button"
@@ -936,7 +1112,7 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* TAB 4: 🏨 ہوٹل / مالک کو موصول ہونے والی بکنگز (1-Click Call, WhatsApp, Confirm, Decline) */}
+      {/* TAB 4: 🏨 ہوٹل / مالک کو موصول ہونے والی بکنگز */}
       {activeTab === 'incoming-bookings' && (
         <div>
           <h3 style={{ marginBottom: '15px' }}>
@@ -1019,7 +1195,6 @@ const Dashboard = () => {
                       </span>
                     </div>
 
-                    {/* 1-Click Call, WhatsApp, Confirm, Decline */}
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
                       {gPhone && (
                         <a
@@ -1212,7 +1387,7 @@ const Dashboard = () => {
           </div>
         </div>
       )}
-  </div>
+    </div>
   );
 };
 

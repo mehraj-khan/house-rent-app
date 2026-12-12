@@ -49,6 +49,26 @@ const getDefaultMaxPrice = (p) => {
   return 150000;
 };
 
+const toLocalYMD = (dateObj) => {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const addDaysLocalYMD = (ymd, days) => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return toLocalYMD(new Date(y, m - 1, d + days));
+};
+
+const POPULAR_CITIES_RENT_SALE = [
+  'All Cities', 'Lahore', 'Islamabad', 'Karachi', 'Rawalpindi', 'Multan', 'Faisalabad', 'Peshawar',
+];
+
+const POPULAR_CITIES_HOTELS = [
+  'All Cities', 'Murree', 'Swat', 'Hunza', 'Naran', 'Islamabad', 'Lahore', 'Karachi', 'Skardu',
+];
+
 const Home = ({ defaultPurpose = 'rent' }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -85,6 +105,10 @@ const Home = ({ defaultPurpose = 'rent' }) => {
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [sortBy, setSortBy] = useState('recommended');
 
+  const todayStr = toLocalYMD(new Date());
+  const [hotelCheckIn, setHotelCheckIn] = useState('');
+  const [hotelCheckOut, setHotelCheckOut] = useState('');
+
   const [utilityFilters, setUtilityFilters] = useState({
     separateMeter: false,
     solarOrUps: false,
@@ -116,6 +140,8 @@ const Home = ({ defaultPurpose = 'rent' }) => {
       setPropertyType('all');
       setOnlyShared(false);
       setSharedGender('all');
+      setHotelCheckIn('');
+      setHotelCheckOut('');
       setMaxPrice(getDefaultMaxPrice(nextPurpose));
     }
   }, [defaultPurpose, urlPurpose]);
@@ -126,13 +152,15 @@ const Home = ({ defaultPurpose = 'rent' }) => {
     setPropertyType('all');
     setOnlyShared(false);
     setSharedGender('all');
+    setHotelCheckIn('');
+    setHotelCheckOut('');
     setMaxPrice(getDefaultMaxPrice(newPurpose));
     if (newPurpose === 'sale') navigate('/buy');
     else if (newPurpose === 'hotel') navigate('/hotels');
     else navigate('/');
   };
 
-  // Rent Quick Pill Handlers (ایک کلک پر پچھلا فلٹر خودکار صاف ہو)
+  // Rent Quick Pill Handlers
   const selectAllRentals = () => {
     setSelectedCategory('all');
     setPropertyType('all');
@@ -226,6 +254,10 @@ const Home = ({ defaultPurpose = 'rent' }) => {
         if (suitableFor !== 'all') url += `&suitableFor=${suitableFor}`;
       } else if (purpose === 'sale') {
         if (propertyType !== 'all') url += `&propertyType=${propertyType}`;
+      } else if (purpose === 'hotel') {
+        if (hotelCheckIn && hotelCheckOut && hotelCheckOut > hotelCheckIn) {
+          url += `&checkIn=${hotelCheckIn}&checkOut=${hotelCheckOut}`;
+        }
       }
 
       if (bedrooms !== 'all') url += `&bedrooms=${bedrooms}`;
@@ -267,6 +299,8 @@ const Home = ({ defaultPurpose = 'rent' }) => {
     suitableFor,
     utilityFilters,
     sortBy,
+    hotelCheckIn,
+    hotelCheckOut,
   ]);
 
   const handleAiSearch = async () => {
@@ -393,6 +427,8 @@ const Home = ({ defaultPurpose = 'rent' }) => {
     setBedrooms('all');
     setSuitableFor('all');
     setSortBy('recommended');
+    setHotelCheckIn('');
+    setHotelCheckOut('');
     setAiBanner('');
     setUtilityFilters({
       separateMeter: false,
@@ -506,7 +542,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
           width: 100%;
           max-width: 1200px;
           margin: 0 auto;
-          padding: 12px 16px 6px;
+          padding: 10px 16px 6px;
         }
         .hr-cat-scroll {
           display: flex;
@@ -589,7 +625,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
             justify-content: space-between;
           }
           .hr-cat-wrap {
-            padding: 10px 12px 4px;
+            padding: 8px 12px 4px;
           }
           .hr-pill {
             padding: 8px 12px;
@@ -794,6 +830,94 @@ const Home = ({ defaultPurpose = 'rent' }) => {
           </div>
         </div>
 
+        {/* 📅 Hotels Date-Wise Availability Search */}
+        {purpose === 'hotel' && (
+          <div
+            style={{
+              maxWidth: '780px',
+              width: '100%',
+              margin: '10px auto 0',
+              background: 'rgba(15, 23, 42, 0.52)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              backdropFilter: 'blur(8px)',
+              padding: '10px 14px',
+              borderRadius: '14px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px',
+              color: '#fff',
+            }}
+          >
+            <span style={{ fontSize: '12.5px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+              📅 {lang === 'en' ? 'Check Availability:' : 'خالی کمرے چیک کریں:'}
+            </span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <input
+                type="date"
+                min={todayStr}
+                value={hotelCheckIn}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setHotelCheckIn(val);
+                  if (val && (!hotelCheckOut || val >= hotelCheckOut)) {
+                    setHotelCheckOut(addDaysLocalYMD(val, 1));
+                  }
+                }}
+                aria-label="Check-in date"
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+              />
+              <span style={{ fontSize: '12px', opacity: 0.85 }}>→</span>
+              <input
+                type="date"
+                min={hotelCheckIn ? addDaysLocalYMD(hotelCheckIn, 1) : todayStr}
+                value={hotelCheckOut}
+                onChange={(e) => setHotelCheckOut(e.target.value)}
+                aria-label="Check-out date"
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+              />
+
+              {(hotelCheckIn || hotelCheckOut) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHotelCheckIn('');
+                    setHotelCheckOut('');
+                  }}
+                  style={{
+                    background: 'rgba(239, 68, 68, 0.88)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '6px 10px',
+                    fontSize: '12px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✕ Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {aiBanner && (
           <div style={{ maxWidth: '720px', width: '92%', margin: '12px auto 0', background: 'rgba(124, 58, 237, 0.16)', border: '1px solid rgba(167, 139, 250, 0.5)', color: '#ffffff', padding: '8px 12px', borderRadius: '10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <Sparkles size={15} color="#fde047" style={{ flexShrink: 0 }} />
@@ -812,8 +936,42 @@ const Home = ({ defaultPurpose = 'rent' }) => {
         )}
       </div>
 
+      {/* 🏙️ 1-Click Popular Cities Quick Bar */}
+      <div className="hr-cat-wrap" style={{ paddingBottom: 0 }}>
+        <div className="hr-cat-scroll">
+          {(purpose === 'hotel' ? POPULAR_CITIES_HOTELS : POPULAR_CITIES_RENT_SALE).map((cityName) => {
+            const isAll = cityName === 'All Cities';
+            const active = isAll
+              ? citySearch.trim() === ''
+              : citySearch.trim().toLowerCase() === cityName.toLowerCase();
+
+            return (
+              <button
+                key={cityName}
+                type="button"
+                className="hr-pill"
+                onClick={() => {
+                  const val = isAll ? '' : cityName;
+                  setCitySearch(val);
+                  setDebouncedSearch(val);
+                }}
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '12px',
+                  border: active ? '1.5px solid #0f172a' : '1px solid #cbd5e1',
+                  background: active ? '#0f172a' : '#f8fafc',
+                  color: active ? '#ffffff' : '#334155',
+                }}
+              >
+                {isAll ? '🇵🇰 All Cities' : `📍 ${cityName}`}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Category Pills (Responsive on Mobile, iPad Mini & Desktop) */}
-      <div className="hr-cat-wrap">
+      <div className="hr-cat-wrap" style={{ paddingTop: '4px' }}>
         {purpose === 'hotel' ? (
           <div className="hr-cat-scroll">
             <button
@@ -1222,7 +1380,9 @@ const Home = ({ defaultPurpose = 'rent' }) => {
             <div className="house-card" style={{ padding: '35px 20px', textAlign: 'center' }}>
               <p style={{ color: '#64748b' }}>
                 {purpose === 'hotel'
-                  ? 'No hotels or daily rooms found. Try resetting filters.'
+                  ? hotelCheckIn && hotelCheckOut
+                    ? 'No hotels available for your selected dates. Try different dates or reset filters.'
+                    : 'No hotels or daily rooms found. Try resetting filters.'
                   : 'No properties found. Try resetting filters.'}
               </p>
               <button type="button" className="btn-secondary" onClick={resetFilters} style={{ marginTop: '10px' }}>Reset All Filters</button>

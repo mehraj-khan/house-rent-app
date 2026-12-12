@@ -152,9 +152,9 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleVerifyUser = async (userId) => {
+  const handleVerifyUser = async (userId, action = 'toggle') => {
     try {
-      const res = await axios.put(`${API_URL}/api/admin/user/${userId}/verify`);
+      const res = await axios.put(`${API_URL}/api/admin/user/${userId}/verify`, { action });
       alert(res.data?.message || 'Verification updated!');
       fetchAllAdminData();
     } catch (err) {
@@ -181,6 +181,9 @@ const AdminDashboard = () => {
 
   const pendingAdsCount = allAds.filter((a) => a.status === 'pending').length;
   const pendingReportsCount = allReports.filter((r) => r.status === 'pending').length;
+  const pendingVerifyCount = allUsers.filter(
+    (u) => u.verificationStatus === 'pending' && !u.isVerified
+  ).length;
 
   const filteredAdminHouses = allHouses.filter((h) => {
     if (houseFilter === 'sale') return h.purpose === 'sale';
@@ -194,7 +197,7 @@ const AdminDashboard = () => {
     { key: 'ads', label: `Ads & Boosts (${allAds.length})`, badge: pendingAdsCount, icon: <Megaphone size={18} /> },
     { key: 'escrow', label: `Bookings (${allBookings.length})`, icon: <ShieldCheck size={18} /> },
     { key: 'houses', label: `Listings (${allHouses.length})`, icon: <Home size={18} /> },
-    { key: 'users', label: `Users (${allUsers.length})`, icon: <Users size={18} /> },
+    { key: 'users', label: `Users (${allUsers.length})`, badge: pendingVerifyCount, icon: <Users size={18} /> },
     { key: 'reports', label: `Reports (${allReports.length})`, badge: pendingReportsCount, icon: <Flag size={18} /> },
   ];
 
@@ -337,7 +340,7 @@ const AdminDashboard = () => {
               {activeTab === 'ads' && 'Sponsored Banner Ads & House Boosts'}
               {activeTab === 'escrow' && 'Bookings, Hotels & Escrow Verifications'}
               {activeTab === 'houses' && 'All Listed Properties Moderation (Rent, Hotels & Sale)'}
-              {activeTab === 'users' && 'Registered Users Management'}
+              {activeTab === 'users' && 'Registered Users & Verification Requests'}
               {activeTab === 'reports' && 'User Reports & Fake Listing Moderation'}
             </h2>
             <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0' }}>Live real-time database management</p>
@@ -379,7 +382,7 @@ const AdminDashboard = () => {
                 • <b>Bookings</b> ٹیب میں ہوٹل کی ڈائریکٹ بکنگز اور Escrow ٹوکنز کی مانیٹرنگ کریں۔<br />
                 • <b>Listings</b> میں Rent، Hotels اور Sale پراپرٹیز چیک کریں اور فیک اشتہار ڈیلیٹ کریں۔<br />
                 • <b>Reports</b> میں یوزرز کی بھیجی گئی رپورٹس دیکھ کر 1 کلک پر جعلی اشتہار ہٹائیں۔<br />
-                • <b>Users</b> ٹیب میں مالکان/ہوٹلز کو Verify ✅ کریں یا فراڈ اکاؤنٹ بین کریں۔
+                • <b>Users</b> ٹیب میں مالکان/ہوٹلز کے اپلوڈ کردہ کارڈ دیکھ کر Verify ✅ یا Reject ❌ کریں۔
               </p>
             </div>
           </div>
@@ -810,12 +813,19 @@ const AdminDashboard = () => {
                   <th style={{ padding: '12px' }}>Email</th>
                   <th style={{ padding: '12px' }}>Phone</th>
                   <th style={{ padding: '12px' }}>Role</th>
+                  <th style={{ padding: '12px' }}>Verification Proof</th>
                   <th style={{ padding: '12px' }}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {allUsers.map((u) => (
-                  <tr key={u._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <tr
+                    key={u._id}
+                    style={{
+                      borderBottom: '1px solid #f1f5f9',
+                      background: u.verificationStatus === 'pending' && !u.isVerified ? '#fffbeb' : undefined,
+                    }}
+                  >
                     <td style={{ padding: '12px', fontWeight: 'bold' }}>
                       {u.name} {u.isVerified && <span title="Verified Owner">✅</span>}
                     </td>
@@ -845,21 +855,61 @@ const AdminDashboard = () => {
                         {(u.role || 'tenant').toUpperCase()}
                       </span>
                     </td>
+                    <td style={{ padding: '12px', fontSize: '12px' }}>
+                      {u.verificationStatus === 'pending' && !u.isVerified ? (
+                        <div>
+                          <span style={{ background: '#fef3c7', color: '#b45309', padding: '2px 7px', borderRadius: '6px', fontWeight: 'bold' }}>
+                            ⏳ Pending
+                          </span>
+                          {u.verificationCnicNumber && (
+                            <div style={{ marginTop: '3px', color: '#334155' }}><b>{u.verificationCnicNumber}</b></div>
+                          )}
+                          {u.verificationDocUrl && (
+                            <a href={u.verificationDocUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', display: 'inline-block', marginTop: '3px' }}>
+                              🪪 View ID / Card
+                            </a>
+                          )}
+                        </div>
+                      ) : u.isVerified ? (
+                        <span style={{ color: '#15803d', fontWeight: 'bold' }}>✅ Verified</span>
+                      ) : u.verificationStatus === 'rejected' ? (
+                        <span style={{ color: '#dc2626', fontWeight: 'bold' }}>❌ Rejected</span>
+                      ) : (
+                        <span style={{ color: '#94a3b8' }}>—</span>
+                      )}
+                    </td>
                     <td style={{ padding: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button
-                        onClick={() => handleVerifyUser(u._id)}
-                        style={{
-                          background: u.isVerified ? '#dcfce7' : '#eff6ff',
-                          color: u.isVerified ? '#15803d' : '#1d4ed8',
-                          border: u.isVerified ? '1px solid #86efac' : '1px solid #bfdbfe',
-                          padding: '5px 10px',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontWeight: 'bold',
-                        }}
-                      >
-                        {u.isVerified ? '✅ Verified' : 'Verify Owner'}
-                      </button>
+                      {u.verificationStatus === 'pending' && !u.isVerified ? (
+                        <>
+                          <button
+                            onClick={() => handleVerifyUser(u._id, 'approve')}
+                            style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          >
+                            ✅ Approve
+                          </button>
+                          <button
+                            onClick={() => handleVerifyUser(u._id, 'reject')}
+                            style={{ background: '#f59e0b', color: '#fff', border: 'none', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                          >
+                            ❌ Reject
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => handleVerifyUser(u._id, 'toggle')}
+                          style={{
+                            background: u.isVerified ? '#dcfce7' : '#eff6ff',
+                            color: u.isVerified ? '#15803d' : '#1d4ed8',
+                            border: u.isVerified ? '1px solid #86efac' : '1px solid #bfdbfe',
+                            padding: '5px 10px',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          {u.isVerified ? '✅ Verified' : 'Verify Owner'}
+                        </button>
+                      )}
                       {u.role !== 'admin' && (
                         <button
                           onClick={() => handleDeleteUser(u._id)}

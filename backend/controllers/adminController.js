@@ -4,13 +4,41 @@ import Booking from '../models/Booking.js';
 import Ad from '../models/Ad.js';
 import Notification from '../models/Notification.js';
 
-// 4. مالک یا ایجنسی کو Verified Badge دینا / ہٹانا
+// 4. مالک یا ہوٹل کو Verified Badge دینا / ہٹانا / Reject کرنا
 export const toggleVerifyUser = async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found!' });
 
-    user.isVerified = !user.isVerified;
+    const { action } = req.body || {};
+
+    if (action === 'reject') {
+      user.isVerified = false;
+      user.verificationStatus = 'rejected';
+      await user.save();
+
+      try {
+        await Notification.create({
+          user: user._id,
+          title: '❌ Verification Request Rejected',
+          message: 'Your submitted ID/Business document was unclear or incomplete. Please upload a clear photo on Profile page.',
+          type: 'system',
+          link: '/profile',
+          isRead: false,
+        });
+      } catch {
+        // ignore
+      }
+
+      return res.status(200).json({
+        message: 'Verification request rejected.',
+        isVerified: false,
+        verificationStatus: 'rejected',
+      });
+    }
+
+    user.isVerified = action === 'approve' ? true : !user.isVerified;
+    user.verificationStatus = user.isVerified ? 'verified' : 'none';
     await user.save();
 
     if (user.isVerified) {
@@ -20,7 +48,7 @@ export const toggleVerifyUser = async (req, res) => {
           title: '✅ Account Verified!',
           message: 'Congratulations! Your profile & properties now show the Verified Owner badge.',
           type: 'system',
-          link: '/dashboard',
+          link: '/profile',
           isRead: false,
         });
       } catch {
@@ -31,13 +59,14 @@ export const toggleVerifyUser = async (req, res) => {
     res.status(200).json({
       message: user.isVerified ? 'User Verified! ✅' : 'Verification removed.',
       isVerified: user.isVerified,
+      verificationStatus: user.verificationStatus,
     });
   } catch (error) {
     res.status(500).json({ message: 'Server Error', error: error.message });
   }
 };
 
-// 1. پلیٹ فارم کے مجموعی اینالیٹکس (Stats + Ads Earnings)
+// 1. پلیٹ فارم کے مجموعی اینالیٹکس
 export const getAdminStats = async (req, res) => {
   try {
     const [
@@ -88,7 +117,7 @@ export const getAdminStats = async (req, res) => {
   }
 };
 
-// 2. تمام یوزرز کی لسٹ لانا
+// 2. تمام یوزرز کی لسٹ لانا (Verification درخواستوں سمیت)
 export const getAllUsers = async (req, res) => {
   try {
     const users = await User.find().select('-password').sort({ createdAt: -1 });

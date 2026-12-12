@@ -8,14 +8,25 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, required: true },
     role: {
       type: String,
-      enum: ['tenant', 'landlord', 'admin' , 'user'], // 👈 admin رول شامل کیا
+      enum: ['tenant', 'landlord', 'admin', 'user'],
       default: 'tenant',
     },
     resetOtp: { type: String, default: null },
     resetOtpExpires: { type: Date, default: null },
-    isVerified: { type: Boolean, default: false },
-    savedHouses: [{ type: mongoose.Schema.Types.ObjectId, ref: 'House' }],
 
+    // ✅ Owner / Hotel Verification Fields
+    isVerified: { type: Boolean, default: false },
+    verificationStatus: {
+      type: String,
+      enum: ['none', 'pending', 'verified', 'rejected'],
+      default: 'none',
+    },
+    verificationDocUrl: { type: String, default: '' },
+    verificationCnicNumber: { type: String, default: '' },
+    verificationNote: { type: String, default: '' },
+
+    // ❤️ Wishlist
+    savedHouses: [{ type: mongoose.Schema.Types.ObjectId, ref: 'House' }],
   },
   { timestamps: true }
 );

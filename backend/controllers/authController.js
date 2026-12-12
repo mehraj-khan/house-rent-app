@@ -5,6 +5,8 @@ import { OAuth2Client } from 'google-auth-library';
 import OTP from '../models/OTP.js';
 import { sendOTPEmail } from '../utils/sendEmail.js';
 import nodemailer from 'nodemailer';
+import Notification from '../models/Notification.js';
+
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -15,11 +17,16 @@ const formatUserPayload = (user) => ({
   phone: user.phone,
   role: user.role,
   isVerified: Boolean(user.isVerified),
+  verificationStatus: user.isVerified
+    ? 'verified'
+    : user.verificationStatus || 'none',
+  verificationDocUrl: user.verificationDocUrl || '',
+  verificationCnicNumber: user.verificationCnicNumber || '',
+  verificationNote: user.verificationNote || '',
   savedHouses: Array.isArray(user.savedHouses)
     ? user.savedHouses.map((id) => String(id))
     : [],
 });
-
 // 1. Forgot Password OTP بھیجنا
 export const sendResetOtp = async (req, res) => {
   try {
@@ -343,6 +350,66 @@ export const getWishlist = async (req, res) => {
 
     const validHouses = (user?.savedHouses || []).filter(Boolean);
     res.status(200).json(validHouses);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+// 11. اپنا تازہ پروفائل اور Verification اسٹیٹس لانا
+export const getMyProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user?._id).select('-password');
+    if (!user) return res.status(404).json({ message: 'User not found!' });
+    res.status(200).json({ user: formatUserPayload(user) });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// 12. 🪪 مالک یا ہوٹل کا Verified Badge کے لیے اپلائی کرنا
+export const applyForVerification = async (req, res) => {
+  try {
+    const { docUrl, cnicOrBusiness, note } = req.body;
+    if (!docUrl || !docUrl.trim()) {
+      return res.status(400).json({
+        message: 'Please upload your CNIC front photo or Hotel/Business card!',
+      });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user?._id,
+      {
+        verificationStatus: 'pending',
+        verificationDocUrl: docUrl.trim(),
+        verificationCnicNumber: (cnicOrBusiness || '').trim(),
+        verificationNote: (note || '').trim(),
+      },
+      { new: true }
+    ).select('-password');
+
+    if (!updatedUser) return res.status(404).json({ message: 'User not found!' });
+
+    // ایڈمن کو اطلاع بھیجیں
+    try {
+      const admins = await User.find({ role: 'admin' }).select('_id');
+      for (const adm of admins) {
+        await Notification.create({
+          user: adm._id,
+          sender: updatedUser._id,
+          title: `🪪 New Verification Request: ${updatedUser.name}`,
+          message: `${updatedUser.name} applied for Verified Owner Badge (${cnicOrBusiness || 'Document attached'}).`,
+          type: 'system',
+          link: '/admin',
+          isRead: false,
+        });
+      }
+    } catch {
+      // ignore notification error
+    }
+
+    res.status(200).json({
+      message: 'Verification request submitted! Admin will review your document shortly. 🪪✅',
+      user: formatUserPayload(updatedUser),
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -9,6 +9,7 @@ import {
   updateHouse,
   requestFreeVisit,
   updateHouseAvailability,
+  updateDealStatus,
   reportHouse,
   getAllReports,
   updateReportStatus,
@@ -41,5 +42,6 @@ router.post('/:id/report', reportLimiter, reportHouse);
 router.put('/:id', protect, updateHouse);
 router.delete('/:id', protect, deleteHouse);
 router.put('/:id/availability', protect, updateHouseAvailability);
+router.put('/:id/deal-status', protect, updateDealStatus);
 
 export default router;
