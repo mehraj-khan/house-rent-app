@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import HouseCard from '../components/HouseCard.jsx';
+import OwnerVerificationCard from '../components/OwnerVerificationCard.jsx';
 
 const API_URL =
   window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -391,6 +392,34 @@ const Dashboard = () => {
           <div className="dash-user-text">
             <h2>{currentUser.name}</h2>
             <p>{currentUser.email}</p>
+            <div style={{ marginTop: '6px' }}>
+              {currentUser.isVerified ? (
+                <span style={{ fontSize: '11px', background: '#16a34a', color: '#fff', padding: '3px 9px', borderRadius: '999px', fontWeight: 'bold' }}>
+                  ✅ Verified Account
+                </span>
+              ) : currentUser.verificationStatus === 'pending' ? (
+                <span style={{ fontSize: '11px', background: '#f59e0b', color: '#fff', padding: '3px 9px', borderRadius: '999px', fontWeight: 'bold' }}>
+                  ⏳ CNIC Verification Pending
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profile')}
+                  style={{
+                    fontSize: '11.5px',
+                    background: 'rgba(255,255,255,0.18)',
+                    color: '#fde047',
+                    border: '1px solid rgba(253,224,71,0.5)',
+                    padding: '3px 10px',
+                    borderRadius: '999px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                  }}
+                >
+                  🪪 Get Verified Badge (Upload CNIC)
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -420,7 +449,7 @@ const Dashboard = () => {
             color: activeTab === 'profile' ? '#fff' : '#475569',
           }}
         >
-          <User size={16} /> {lang === 'en' ? 'My Profile' : 'میری پروفائل'}
+          <User size={16} /> {lang === 'en' ? 'My Profile & Verify' : 'پروفائل اور تصدیق'}
         </button>
 
         <button
@@ -495,129 +524,133 @@ const Dashboard = () => {
         )}
       </div>
 
-      {/* TAB 1: Profile */}
+      {/* TAB 1: Profile + CNIC / Owner Verification */}
       {activeTab === 'profile' && (
-        <div className="house-card dash-card">
-          <div className="dash-card-header">
-            <h3 style={{ margin: 0, fontSize: '18px' }}>
-              {lang === 'en' ? 'Personal Profile Details' : 'ذاتی پروفائل کی تفصیلات'}
-            </h3>
-            {!isEditing && (
-              <button
-                className="btn-secondary"
-                onClick={() => {
-                  setIsEditing(true);
-                  setProfileMsg('');
+        <div style={{ display: 'grid', gap: '20px' }}>
+          <div className="house-card dash-card">
+            <div className="dash-card-header">
+              <h3 style={{ margin: 0, fontSize: '18px' }}>
+                {lang === 'en' ? 'Personal Profile Details' : 'ذاتی پروفائل کی تفصیلات'}
+              </h3>
+              {!isEditing && (
+                <button
+                  className="btn-secondary"
+                  onClick={() => {
+                    setIsEditing(true);
+                    setProfileMsg('');
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Edit3 size={15} /> {lang === 'en' ? 'Edit Profile' : 'پروفائل تبدیل کریں'}
+                </button>
+              )}
+            </div>
+
+            {profileMsg && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: '#ecfdf5',
+                  color: '#065f46',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  marginBottom: '16px',
+                  fontSize: '14px',
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <Edit3 size={15} /> {lang === 'en' ? 'Edit Profile' : 'پروفائل تبدیل کریں'}
-              </button>
+                <CheckCircle size={18} />
+                <span>{profileMsg}</span>
+              </div>
+            )}
+
+            {!isEditing ? (
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className="dash-info-row">
+                  <User size={18} color="#64748b" style={{ flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Full Name</div>
+                    <div className="dash-info-val">{currentUser.name}</div>
+                  </div>
+                </div>
+                <div className="dash-info-row">
+                  <Mail size={18} color="#64748b" style={{ flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Email Address</div>
+                    <div className="dash-info-val">{currentUser.email}</div>
+                  </div>
+                </div>
+                <div className="dash-info-row">
+                  <Phone size={18} color="#64748b" style={{ flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Phone Number</div>
+                    <div className="dash-info-val">{currentUser.phone || '0300-0000000'}</div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSaveProfile} style={{ display: 'grid', gap: '15px' }}>
+                <div>
+                  <label style={{ fontSize: '13px', fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>
+                    Full Name:
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="dash-input"
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '13px', fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>
+                    Email (Cannot be changed):
+                  </label>
+                  <input
+                    type="email"
+                    disabled
+                    value={currentUser.email}
+                    className="dash-input"
+                    style={{ borderColor: '#e2e8f0', background: '#f1f5f9', color: '#64748b' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '13px', fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>
+                    Phone Number:
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="0300-1234567"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="dash-input"
+                  />
+                </div>
+                <div className="dash-form-actions" style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    disabled={savingProfile}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minHeight: '42px' }}
+                  >
+                    <Save size={16} /> {savingProfile ? 'Saving...' : 'Save Changes'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => setIsEditing(false)}
+                    style={{ minHeight: '42px' }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             )}
           </div>
 
-          {profileMsg && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                background: '#ecfdf5',
-                color: '#065f46',
-                padding: '12px',
-                borderRadius: '8px',
-                marginBottom: '16px',
-                fontSize: '14px',
-              }}
-            >
-              <CheckCircle size={18} />
-              <span>{profileMsg}</span>
-            </div>
-          )}
-
-          {!isEditing ? (
-            <div style={{ display: 'grid', gap: '12px' }}>
-              <div className="dash-info-row">
-                <User size={18} color="#64748b" style={{ flexShrink: 0 }} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>Full Name</div>
-                  <div className="dash-info-val">{currentUser.name}</div>
-                </div>
-              </div>
-              <div className="dash-info-row">
-                <Mail size={18} color="#64748b" style={{ flexShrink: 0 }} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>Email Address</div>
-                  <div className="dash-info-val">{currentUser.email}</div>
-                </div>
-              </div>
-              <div className="dash-info-row">
-                <Phone size={18} color="#64748b" style={{ flexShrink: 0 }} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>Phone Number</div>
-                  <div className="dash-info-val">{currentUser.phone || '0300-0000000'}</div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleSaveProfile} style={{ display: 'grid', gap: '15px' }}>
-              <div>
-                <label style={{ fontSize: '13px', fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>
-                  Full Name:
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="dash-input"
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '13px', fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>
-                  Email (Cannot be changed):
-                </label>
-                <input
-                  type="email"
-                  disabled
-                  value={currentUser.email}
-                  className="dash-input"
-                  style={{ borderColor: '#e2e8f0', background: '#f1f5f9', color: '#64748b' }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '13px', fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>
-                  Phone Number:
-                </label>
-                <input
-                  type="text"
-                  placeholder="0300-1234567"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="dash-input"
-                />
-              </div>
-              <div className="dash-form-actions" style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={savingProfile}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minHeight: '42px' }}
-                >
-                  <Save size={16} /> {savingProfile ? 'Saving...' : 'Save Changes'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => setIsEditing(false)}
-                  style={{ minHeight: '42px' }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
+          <OwnerVerificationCard />
         </div>
       )}
 
@@ -747,7 +780,6 @@ const Dashboard = () => {
       {/* TAB 3: My Properties + Owner Analytics */}
       {activeTab === 'my-properties' && (
         <div>
-          {/* 📊 Owner Performance Summary */}
           {myHouses.length > 0 && (
             <div className="dash-analytics-grid">
               <div className="dash-stat-mini" style={{ borderLeft: '4px solid #16a34a' }}>
@@ -934,7 +966,6 @@ const Dashboard = () => {
                           {house.address}, {house.city}
                         </div>
 
-                        {/* 📊 Per-Property Analytics */}
                         <div
                           style={{
                             display: 'flex',
