@@ -261,7 +261,7 @@ const Advertise = () => {
               ? 'Boost Your Property to #1 on Top'
               : 'اپنا گھر یا پراپرٹی سب سے اوپر (Top #1) پر لگوائیں'
             : lang === 'en'
-            ? 'Advertise Your Business on HouseRent PK'
+            ? 'Advertise Your Business on HousesPK'
             : 'ہماری ویب سائٹ پر اپنا کاروباری اشتہار لگائیں'}
         </h2>
         <p style={{ margin: 0, fontSize: '13.5px', opacity: 0.9 }}>
@@ -578,7 +578,7 @@ const Advertise = () => {
 
                   <input
                     type="text"
-                    placeholder="Short Subtitle / Offer (e.g. 20% Off for HouseRent PK Users)"
+                    placeholder="Short Subtitle / Offer (e.g. 20% Off for HousesPKUsers)"
                     value={form.subtitle}
                     onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
                     style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}

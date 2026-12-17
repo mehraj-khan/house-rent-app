@@ -13,7 +13,7 @@ import { useAuth } from '../context/AuthContext';
 
 // 👇 یہاں اپنا اصلی واٹس ایپ نمبر، ای میل، شہر اور سوشل میڈیا لنکس لکھیں
 const SUPPORT_INFO = {
-  brandEn: 'HouseRent PK',
+  brandEn: 'HousesPK',
   brandUr: 'ہاؤس رینٹ پاکستان',
   whatsappNumber: '923001234567', // 92 کے ساتھ بغیر + کے لکھیں
   displayPhone: '0300-1234567',
@@ -35,7 +35,7 @@ const Footer = () => {
   }
 
   const whatsappHelpUrl = `https://wa.me/${SUPPORT_INFO.whatsappNumber}?text=${encodeURIComponent(
-    'Assalam-o-Alaikum! I need help regarding HouseRent PK.'
+    'Assalam-o-Alaikum! I need help regarding HousesPK.'
   )}`;
 
   return (

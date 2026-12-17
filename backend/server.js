@@ -14,14 +14,8 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 import offerRoutes from './routes/offerRoutes.js';
 import matchRoutes from './routes/matchRoutes.js';
-import tenantRequestRoutes from './routes/tenantRequestRoutes.js'; // 👈 نئی لائن
+import tenantRequestRoutes from './routes/tenantRequestRoutes.js';
 import adRoutes from './routes/adRoutes.js';
-
-
-
-
-
-
 
 dotenv.config();
 
@@ -37,23 +31,48 @@ app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ limit: '25mb', extended: true }));
 
-// 2. کلاؤڈ کے لیے محفوظ ڈیٹا بیس کنکشن مڈل ویئر
-let isConnected = false;
+// لوکل پر ہر API کی اسپیڈ دیکھنے کے لیے ٹائمر
+if (!process.env.VERCEL) {
+  app.use((req, res, next) => {
+    const start = Date.now();
+    res.on('finish', () => {
+      console.log(`${req.method} ${req.originalUrl} -> ${res.statusCode} (${Date.now() - start}ms)`);
+    });
+    next();
+  });
+}
+
+// 2. کلاؤڈ اور لوکل کے لیے تیز Connection Caching
+let cachedPromise = null;
+
 const connectDB = async () => {
-  if (isConnected && mongoose.connection.readyState === 1) return;
-  try {
-    const db = await mongoose.connect(process.env.MONGO_URI);
-    isConnected = db.connections[0].readyState === 1;
-    console.log('MongoDB Database kamyabi se connect ho gaya hai! ✅');
-  } catch (error) {
-    console.error('❌ Database connection error:', error.message);
+  if (mongoose.connection.readyState === 1) return;
+  if (!cachedPromise) {
+    cachedPromise = mongoose
+      .connect(process.env.MONGO_URI, {
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 8000,
+      })
+      .then((m) => {
+        console.log('MongoDB Database kamyabi se connect ho gaya hai! ✅');
+        return m;
+      })
+      .catch((error) => {
+        cachedPromise = null;
+        console.error('❌ Database connection error:', error.message);
+        throw error;
+      });
   }
+  await cachedPromise;
 };
 
-// ہر ریکوئسٹ آنے پر پہلے ڈیٹا بیس جڑنے کا انتظار کرے تاکہ 10000ms ٹائم آؤٹ نہ آئے
 app.use(async (req, res, next) => {
-  await connectDB();
-  next();
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    res.status(500).json({ message: 'Database connection error', error: err.message });
+  }
 });
 
 // تمام روٹس
@@ -68,19 +87,21 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/offers', offerRoutes);
 app.use('/api/matches', matchRoutes);
-app.use('/api/tenant-requests', tenantRequestRoutes); // 👈 نئی لائن
+app.use('/api/tenant-requests', tenantRequestRoutes);
 app.use('/api/ads', adRoutes);
-
-
 
 app.get('/', (req, res) => {
   res.send('House Rent Web App Server is Running Successfully! 🏠');
 });
 
 if (!process.env.VERCEL) {
-  app.listen(PORT, () => {
-    console.log(`Server chal raha hai: http://localhost:${PORT}`);
-  });
+  connectDB()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Server chal raha hai: http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => console.error('Startup DB error:', err.message));
 }
 
-export default app
+export default app;

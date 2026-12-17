@@ -169,7 +169,7 @@ const BillCalculator = () => {
       `💰 *TOTAL PAYABLE: PKR ${result.grandTotal.toLocaleString()}*\n` +
       `---------------------------------\n` +
       `📝 *Audit Note:* ${result.explanation}\n` +
-      `_Generated fairly via HouseRent PK Anti-Dispute Engine_`;
+      `_Generated fairly via HousesPKAnti-Dispute Engine_`;
 
     let cleanPhone = (tenantPhone || '').replace(/[^0-9]/g, '');
     if (cleanPhone.startsWith('0')) cleanPhone = '92' + cleanPhone.substring(1);
@@ -520,7 +520,7 @@ const BillCalculator = () => {
               </div>
 
               <div style={{ textAlign: 'center', marginTop: '15px', fontSize: '10px', color: '#94a3b8' }}>
-                Generated via HouseRent PK Anti-Dispute Utility Engine • 100% Transparent
+                Generated via HousesPKAnti-Dispute Utility Engine • 100% Transparent
               </div>
             </div>
           </div>

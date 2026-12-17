@@ -97,7 +97,7 @@ const Navbar = () => {
   };
 
   const fetchNotifications = useCallback(async () => {
-    if (!currentUserId) return;
+if (!currentUserId || document.hidden) return;
     try {
       const res = await axios.get(`${API_URL}/api/notifications/${currentUserId}`);
       const list = res.data.notifications || [];
@@ -122,7 +122,7 @@ const Navbar = () => {
           latest
         ) {
           const browserNotif = new Notification(
-            latest.title || 'New Alert - HouseRent PK',
+            latest.title || 'New Alert - HousesPK',
             { body: latest.message || 'You have a new message!' }
           );
           browserNotif.onclick = () => {
@@ -143,19 +143,19 @@ const Navbar = () => {
       setNotifications([]);
       setUnreadNotifs(0);
       setUnreadMessages(0);
-      document.title = 'HouseRent PK';
+      document.title = 'HousesPK';
       return;
     }
 
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 5000);
+    const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
   }, [currentUserId, fetchNotifications]);
 
   useEffect(() => {
     const count = unreadMessages + unreadNotifs;
     document.title =
-      count > 0 ? `(${count}) New Alert! - HouseRent PK` : 'HouseRent PK';
+      count > 0 ? `(${count}) New Alert! - HousesPK` : 'HousesPK';
   }, [unreadMessages, unreadNotifs]);
 
   useEffect(() => {
@@ -817,7 +817,7 @@ const Navbar = () => {
             <Home size={19} />
           </span>
           <span className="hr-brand-text">
-            {lang === 'en' ? 'HouseRent PK' : 'ہاؤس رینٹ پاکستان'}
+            {lang === 'en' ? 'HousesPK' : 'ہاؤس رینٹ پاکستان'}
           </span>
         </Link>
 

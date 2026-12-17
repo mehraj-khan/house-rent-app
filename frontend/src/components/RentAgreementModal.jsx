@@ -221,7 +221,7 @@ STANDARD RESIDENTIAL TENANCY AGREEMENT • مسودہ معاہدہ کرایہ د
               </div>
 
               <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '10px', color: '#94a3b8' }}>
-                    HouseRent PK Standard Tenancy Agreement Template • Ready for Police Khidmat Markaz Submission            
+                    HousesPKStandard Tenancy Agreement Template • Ready for Police Khidmat Markaz Submission            
               </div>
 
             </div>

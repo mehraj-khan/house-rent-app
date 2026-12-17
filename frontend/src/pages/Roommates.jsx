@@ -497,7 +497,7 @@ const Roommates = () => {
             const canDelete = isOwner || currentUser?.role === 'admin';
 
             const waUrl = `https://wa.me/${formatWhatsApp(post.phone)}?text=${encodeURIComponent(
-              `Assalam-o-Alaikum ${post.user?.name || ''}! I saw your post "${post.title}" on HouseRent PK.`
+              `Assalam-o-Alaikum ${post.user?.name || ''}! I saw your post "${post.title}" on HousesPK.`
             )}`;
 
             return (

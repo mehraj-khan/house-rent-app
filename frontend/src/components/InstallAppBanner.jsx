@@ -69,7 +69,7 @@ const InstallAppBanner = () => {
             <Smartphone size={20} color="#fff" />
           </div>
           <div>
-            <b style={{ fontSize: '13px', display: 'block' }}>Install HouseRent PK App</b>
+            <b style={{ fontSize: '13px', display: 'block' }}>Install HousesPKApp</b>
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>
               Mobile app ki tarah home screen par chalayein!
             </span>

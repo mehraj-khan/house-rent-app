@@ -1161,7 +1161,7 @@ const Dashboard = () => {
                 const gPhone = b.guestPhone || b.tenant?.phone || '';
                 const waUrl = gPhone
                   ? `https://wa.me/${formatWa(gPhone)}?text=${encodeURIComponent(
-                      `Assalam-o-Alaikum ${gName}! We received your booking request for "${b.house?.title}" (${new Date(b.checkIn).toLocaleDateString()} to ${new Date(b.checkOut).toLocaleDateString()}) on HouseRent PK.`
+                      `Assalam-o-Alaikum ${gName}! We received your booking request for "${b.house?.title}" (${new Date(b.checkIn).toLocaleDateString()} to ${new Date(b.checkOut).toLocaleDateString()}) on HousesPK.`
                     )}`
                   : '';
 

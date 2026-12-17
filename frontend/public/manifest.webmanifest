@@ -1,6 +1,6 @@
 {
-  "name": "HouseRent PK",
-  "short_name": "HouseRent PK",
+  "name": "HousesPK",
+  "short_name": "HousesPK",
   "description": "Find homes, hostels & roommates across Pakistan with 0% dealer commission.",
   "start_url": "/",
   "scope": "/",

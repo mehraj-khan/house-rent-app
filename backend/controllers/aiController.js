@@ -235,7 +235,7 @@ export const generateDescription = async (req, res) => {
     if (process.env.GEMINI_API_KEY) {
       try {
         const prompt = isSale
-          ? `Write an attractive, trustworthy real estate FOR SALE listing description (around 70-90 words in English + 1 short welcoming Urdu line at the end) for a Pakistani property app "HouseRent PK".
+          ? `Write an attractive, trustworthy real estate FOR SALE listing description (around 70-90 words in English + 1 short welcoming Urdu line at the end) for a Pakistani property app "HousesPK".
 Details:
 - Title: ${title || 'Property'}
 - Type: ${propertyType || 'house'}
@@ -249,7 +249,7 @@ Details:
 - Confirmed Utilities: ${utilityList.length > 0 ? utilityList.join(', ') : 'Standard facilities'}
 
 Highlight 0% dealer commission and secure Escrow Bayana deal. Do not use markdown asterisks.`
-          : `Write an attractive, honest, well-structured rental listing description (around 70-90 words in clear English + 1 short welcoming Urdu line at the end) for a Pakistani rental app "HouseRent PK".
+          : `Write an attractive, honest, well-structured rental listing description (around 70-90 words in clear English + 1 short welcoming Urdu line at the end) for a Pakistani rental app "HousesPK".
 Details:
 - Title: ${title || 'Property'}
 - City: ${city || 'Pakistan'}, Address: ${address || ''}
@@ -304,14 +304,14 @@ Highlight 0% dealer commission and secure Escrow booking. Do not use markdown as
             : '';
         const instPart = installmentAvailable ? ' Easy installment plan is also available.' : '';
 
-        description = `Prime ${sizePart}${propertyType || 'property'} available for sale in ${address ? `${address}, ` : ''}${city || 'prime area'}.${roomPart}${pricePart}${instPart}${utilPart}${landmarkPart} Deal directly with the owner with 0% dealer commission and Escrow Bayana protection on HouseRent PK.\n\nمالک سے براہِ راست محفوظ خریداری کریں — بغیر کسی ڈیلر کمیشن کے۔`;
+        description = `Prime ${sizePart}${propertyType || 'property'} available for sale in ${address ? `${address}, ` : ''}${city || 'prime area'}.${roomPart}${pricePart}${instPart}${utilPart}${landmarkPart} Deal directly with the owner with 0% dealer commission and Escrow Bayana protection on HousesPK.\n\nمالک سے براہِ راست محفوظ خریداری کریں — بغیر کسی ڈیلر کمیشن کے۔`;
       } else {
         const splitPart =
           isShared && Number(rentPrice) > 0 && Number(totalBeds) > 1
             ? ` Ideal for ${sharedGender === 'boys' ? 'boys/students' : sharedGender === 'girls' ? 'girls/students' : 'roommates'} with an affordable split rent of just PKR ${Math.round(Number(rentPrice) / Number(totalBeds)).toLocaleString()}/person.`
             : '';
 
-        description = `Well-maintained ${bedrooms || 1}-bedroom, ${bathrooms || 1}-bathroom ${title || 'property'} available in ${address ? `${address}, ` : ''}${city || 'prime area'}.${splitPart}${utilPart}${landmarkPart} Book directly with 0% dealer commission and full Escrow payment protection on HouseRent PK.\n\nپرامن اور محفوظ رہائش، براہِ راست مالک مکان سے بغیر کسی ڈیلر کمیشن کے بُک کریں۔`;
+        description = `Well-maintained ${bedrooms || 1}-bedroom, ${bathrooms || 1}-bathroom ${title || 'property'} available in ${address ? `${address}, ` : ''}${city || 'prime area'}.${splitPart}${utilPart}${landmarkPart} Book directly with 0% dealer commission and full Escrow payment protection on HousesPK.\n\nپرامن اور محفوظ رہائش، براہِ راست مالک مکان سے بغیر کسی ڈیلر کمیشن کے بُک کریں۔`;
       }
     }
 

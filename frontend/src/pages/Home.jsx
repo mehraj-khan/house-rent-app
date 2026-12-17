@@ -232,7 +232,7 @@ const Home = ({ defaultPurpose = 'rent' }) => {
       let cleaned = ad.advertiserPhone.replace(/[^0-9]/g, '');
       if (cleaned.startsWith('0')) cleaned = '92' + cleaned.substring(1);
       window.open(
-        `https://wa.me/${cleaned}?text=${encodeURIComponent(`Assalam-o-Alaikum! I saw your ad "${ad.title}" on HouseRent PK.`)}`,
+        `https://wa.me/${cleaned}?text=${encodeURIComponent(`Assalam-o-Alaikum! I saw your ad "${ad.title}" on HousesPK.`)}`,
         '_blank',
         'noopener,noreferrer'
       );

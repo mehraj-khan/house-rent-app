@@ -76,7 +76,7 @@ const Register = () => {
       const res = await axios.post(`${API_URL}/api/auth/verify-otp`, formData);
 
       login(res.data.user, res.data.token);
-      alert(`Email verified! Welcome to HouseRent PK, ${res.data.user.name} 🎉`);
+      alert(`Email verified! Welcome to HousesPK, ${res.data.user.name} 🎉`);
       navigate('/');
     } catch (err) {
       setFormError(err.response?.data?.message || 'Invalid OTP code');

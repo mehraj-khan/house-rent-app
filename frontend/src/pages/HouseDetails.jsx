@@ -632,10 +632,10 @@ const isDealInactive = dealStatus !== 'active';
   }
 
   const whatsappText = isSale
-    ? `Assalam-o-Alaikum! I saw your ${isShop ? 'shop' : 'property'} "${house.title}" (${house.areaSize || ''} ${house.areaUnit || ''}) for PKR ${formatPKR(house.salePrice)} on HouseRent PK. Is it still available?`
+    ? `Assalam-o-Alaikum! I saw your ${isShop ? 'shop' : 'property'} "${house.title}" (${house.areaSize || ''} ${house.areaUnit || ''}) for PKR ${formatPKR(house.salePrice)} on HousesPK. Is it still available?`
     : isHotel
     ? `Assalam-o-Alaikum! I want to book a room at "${house.title}" from ${checkIn} to ${checkOut}. Is it available?`
-    : `Assalam-o-Alaikum! I saw your ${isShop ? 'shop' : 'property'} "${house.title}" on HouseRent PK. Is it available to visit?`;
+    : `Assalam-o-Alaikum! I saw your ${isShop ? 'shop' : 'property'} "${house.title}" on HousesPK. Is it available to visit?`;
 
   const whatsappUrl = `https://wa.me/${formatWhatsAppNumber(house.owner?.phone)}?text=${encodeURIComponent(whatsappText)}`;
 
@@ -1995,7 +1995,7 @@ const isDealInactive = dealStatus !== 'active';
            <Flag size={20} /> Report This Listing
          </h3>
          <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '12px' }}>
-           Help keep HouseRent PK clean and trustworthy!
+           Help keep HousesPKclean and trustworthy!
          </p>
          <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
            <select

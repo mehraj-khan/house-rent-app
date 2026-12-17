@@ -29,13 +29,13 @@ export const sendOTPEmail = async (toEmail, otpCode) => {
     const transporter = createTransporter();
 
     await transporter.sendMail({
-      from: `"HouseRent PK Verification" <${process.env.EMAIL_USER}>`,
+      from: `"HousesPKVerification" <${process.env.EMAIL_USER}>`,
       to: toEmail,
-      subject: `Your Verification Code: ${otpCode} - HouseRent PK`,
+      subject: `Your Verification Code: ${otpCode} - HousesPK`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
           <div style="background: #0f172a; color: #ffffff; padding: 18px 22px;">
-            <h2 style="margin: 0; font-size: 18px;">🏠 HouseRent PK — Email Verification</h2>
+            <h2 style="margin: 0; font-size: 18px;">🏠 HousesPK— Email Verification</h2>
           </div>
           <div style="padding: 22px; color: #334155;">
             <p style="margin-top: 0; font-size: 15px;">Assalam-o-Alaikum,</p>
@@ -80,17 +80,17 @@ export const sendNewMessageEmail = async ({
     const safeToName = escapeHtml(toName || 'User');
     const safeSender = escapeHtml(senderName || 'Someone');
     const safeText = escapeHtml(text || '');
-    const safeTitle = escapeHtml(contextTitle || 'HouseRent PK');
+    const safeTitle = escapeHtml(contextTitle || 'HousesPK');
     const cleanSubjectSender = String(senderName || 'Someone').replace(/[\r\n]+/g, ' ');
 
     await transporter.sendMail({
-      from: `"HouseRent PK" <${process.env.EMAIL_USER}>`,
+      from: `"HousesPK" <${process.env.EMAIL_USER}>`,
       to: toEmail,
-      subject: `💬 New Message from ${cleanSubjectSender} - HouseRent PK`,
+      subject: `💬 New Message from ${cleanSubjectSender} - HousesPK`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
           <div style="background: #0f172a; color: #ffffff; padding: 18px 22px;">
-            <h2 style="margin: 0; font-size: 18px;">🏠 HouseRent PK — New Message</h2>
+            <h2 style="margin: 0; font-size: 18px;">🏠 HousesPK— New Message</h2>
           </div>
           <div style="padding: 22px; background: #ffffff; color: #334155;">
             <p style="margin-top: 0;">Assalam-o-Alaikum <b>${safeToName}</b>,</p>
@@ -137,13 +137,13 @@ export const sendNewBookingEmail = async ({
     let waDigits = String(guestPhone || '').replace(/[^0-9]/g, '');
     if (waDigits.startsWith('0')) waDigits = '92' + waDigits.substring(1);
     const waUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(
-      `Assalam-o-Alaikum ${guestName}! We received your booking request for "${houseTitle}" on HouseRent PK.`
+      `Assalam-o-Alaikum ${guestName}! We received your booking request for "${houseTitle}" on HousesPK.`
     )}`;
 
     await transporter.sendMail({
-      from: `"HouseRent PK Bookings" <${process.env.EMAIL_USER}>`,
+      from: `"HousesPKBookings" <${process.env.EMAIL_USER}>`,
       to: toEmail,
-      subject: `🏨 New Booking Request: ${houseTitle} - HouseRent PK`,
+      subject: `🏨 New Booking Request: ${houseTitle} - HousesPK`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 540px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
           <div style="background: #0f172a; color: #ffffff; padding: 18px 22px;">

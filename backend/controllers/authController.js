@@ -53,9 +53,9 @@ export const sendResetOtp = async (req, res) => {
     });
 
     await transporter.sendMail({
-      from: `"HouseRent PK" <${process.env.EMAIL_USER}>`,
+      from: `"HousesPK" <${process.env.EMAIL_USER}>`,
       to: user.email,
-      subject: '🔑 Password Reset Code - HouseRent PK',
+      subject: '🔑 Password Reset Code - HousesPK',
       html: `<h3>Password Reset Request</h3><p>Your 6-digit reset code is:</p><h1 style="color:#2563eb;letter-spacing:4px;">${otp}</h1><p>This code expires in 10 minutes.</p>`,
     });
 

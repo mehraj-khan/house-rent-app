@@ -61,7 +61,7 @@ export const sendMessage = async (req, res) => {
 
         // صرف پہلی ان ریڈ میسج پر ای میل بھیجیں (تاکہ اسپام نہ ہو)
         if (receiverUser?.email) {
-          let contextTitle = 'HouseRent PK';
+          let contextTitle = 'HousesPK';
           if (houseId && mongoose.Types.ObjectId.isValid(houseId)) {
             const h = await House.findById(houseId).select('title');
             if (h?.title) contextTitle = h.title;
