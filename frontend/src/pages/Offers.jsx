@@ -39,8 +39,8 @@ const Offers = () => {
   const currentUserId = currentUser?.id || currentUser?._id;
 
   const adminPaymentDetails = {
-    JazzCash: { number: '03001234567', title: 'Muhammad Mehraj' },
-    EasyPaisa: { number: '03119876543', title: 'Muhammad Mehraj' },
+    JazzCash: { number: '03292149287', title: 'Muhammad Mehraj' },
+    EasyPaisa: { number: '03292149287', title: 'Muhammad Mehraj' },
   };
 
   const fetchOffers = async () => {

@@ -15,9 +15,9 @@ import { useAuth } from '../context/AuthContext';
 const SUPPORT_INFO = {
   brandEn: 'HousesPK',
   brandUr: 'ہاؤس رینٹ پاکستان',
-  whatsappNumber: '923001234567', // 92 کے ساتھ بغیر + کے لکھیں
-  displayPhone: '0300-1234567',
-  email: 'support@houserentpk.com',
+  whatsappNumber: '923408073883', // 92 کے ساتھ بغیر + کے لکھیں
+  displayPhone: '03408073883',
+  email: 'support@housespk.com',
   cityEn: 'Lahore, Pakistan (Serving Nationwide)',
   cityUr: 'لاہور، پاکستان (پاکستان بھر میں سروس)',
   facebookUrl: 'https://facebook.com',

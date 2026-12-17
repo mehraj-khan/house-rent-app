@@ -585,7 +585,7 @@ const Dashboard = () => {
                   <Phone size={18} color="#64748b" style={{ flexShrink: 0 }} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: '12px', color: '#64748b' }}>Phone Number</div>
-                    <div className="dash-info-val">{currentUser.phone || '0300-0000000'}</div>
+                    <div className="dash-info-val">{currentUser.phone || '0340807388'}</div>
                   </div>
                 </div>
               </div>
@@ -621,7 +621,7 @@ const Dashboard = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="0300-1234567"
+                    placeholder="03408073883"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}

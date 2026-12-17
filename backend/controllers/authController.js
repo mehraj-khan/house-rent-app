@@ -121,7 +121,7 @@ export const googleLogin = async (req, res) => {
         name,
         email,
         password: hashedPassword,
-        phone: '0300-0000000',
+        phone: '0340807388',
         role: 'tenant',
       });
     }
